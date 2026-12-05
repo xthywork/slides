@@ -96,6 +96,25 @@
       "path": "presentations/grok-bot-agent-architecture/",
       "cover": "assets/grok-bot-agent-architecture.svg",
       "notes": "presentations/grok-bot-agent-architecture/notes.html"
+    },
+    {
+      "id": "audit-process-guide",
+      "title": "稽核流程解說",
+      "subtitle": "一次稽核怎麼完成？",
+      "description": "7 頁動畫圖解：從建立案件、分配項目、逐項審核與補正循環，到整案核准結案，搞懂主管、承辦人與系統各自負責什麼。範例案件為教學示意資料。",
+      "category": "流程說明",
+      "tags": [
+        "圖像動畫",
+        "稽核流程",
+        "狀態流轉",
+        "新手入門"
+      ],
+      "slides": 7,
+      "updated": "2026-12-05",
+      "status": "已完成",
+      "path": "presentations/audit-process-guide/",
+      "cover": "assets/audit-process-guide.svg",
+      "notes": "presentations/audit-process-guide/notes.html"
     }
   ]
 }

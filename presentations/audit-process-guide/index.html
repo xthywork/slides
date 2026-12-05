@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>稽核流程解說｜互動簡報</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#E9E8E4;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif;color:#1F2430}
+#stage{position:relative;width:1280px;height:720px;overflow:hidden;background:#FFFFFF}
+.a{position:absolute}
+.box{position:absolute;background:#fff;border-radius:14px;border:1px solid #D6D1C4;box-shadow:0 3px 10px rgba(31,36,48,.08)}
+.circ{display:inline-flex;width:34px;height:34px;border-radius:50%;color:#fff;font-size:17px;font-weight:800;align-items:center;justify-content:center;margin-right:12px;vertical-align:middle}
+.hdr{position:absolute;left:58px;top:30px;font-size:32px;font-weight:800;display:flex;align-items:center;gap:16px}
+.hdr .n{color:#7A7F8C}
+.cap{position:absolute;left:0;width:1280px;top:640px;text-align:center}
+.cap span.in{display:inline-block;background:#1F2430;color:#fff;font-size:22px;padding:10px 24px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.mono{font-family:Consolas,Menlo,"DejaVu Sans Mono",monospace}
+.bt{font-size:26px;font-weight:800;margin-bottom:8px}
+.bd{font-size:18px;line-height:1.6;color:#4A4F5C}
+.tag{display:inline-block;font-size:12px;padding:0 7px;border-radius:6px;background:#EEEAE0;color:#5A5F6B;font-weight:700}
+.stamp{position:absolute;font-size:34px;font-weight:900;border:4px solid;border-radius:12px;padding:0 14px;transform-origin:center}
+.lbl{position:absolute;font-size:14px;color:#5A5F6B;font-weight:700;white-space:nowrap}
+ul.r{margin:8px 0 0;padding-left:22px;font-size:19px;line-height:1.6;color:#3A3F4C}
+
+html,body{height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 30%,#F4F3F0 0%,#E4E2DC 100%)}
+#wrap{position:fixed;inset:0 0 88px 0;display:flex;align-items:center;justify-content:center}
+#frame{flex:none;position:relative;width:1280px;height:720px;transform-origin:center;box-shadow:0 18px 50px rgba(31,36,48,.16),0 2px 6px rgba(31,36,48,.06);border-radius:14px;overflow:hidden;cursor:pointer}
+#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);height:54px;display:flex;align-items:center;gap:6px;padding:0 8px;
+  background:rgba(255,255,255,.82);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  border:1px solid rgba(31,36,48,.08);border-radius:999px;box-shadow:0 10px 30px rgba(31,36,48,.14);color:#1F2430;font-size:14px;z-index:6;
+  transition:opacity .35s, transform .35s;max-width:calc(100vw - 24px)}
+body.idle #bar{opacity:0;transform:translateX(-50%) translateY(10px);pointer-events:none}
+body.idle{cursor:none}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:#1F2430;flex:none;transition:background .15s, transform .1s}
+.ib:hover{background:rgba(31,36,48,.07)} .ib:active{transform:scale(.92)}
+.ib:disabled{opacity:.3;cursor:default;background:transparent}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ib svg.fill{fill:currentColor;stroke:none}
+.ib.on{background:#1F2430;color:#fff}
+.sep{width:1px;height:24px;background:rgba(31,36,48,.12);margin:0 6px;flex:none}
+#info{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:0 6px;gap:5px}
+#ttl{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;line-height:1}
+#ttl b{color:#7A7F8C;font-weight:800;margin-right:6px}
+#segs{display:flex;gap:4px;align-items:center}
+#segs span{display:block;height:4px;border-radius:2px;background:rgba(31,36,48,.12);overflow:hidden;cursor:pointer;position:relative}
+#segs span i{position:absolute;inset:0;width:0;background:#E0A100;border-radius:2px;transition:width .3s}
+#cnt{font-variant-numeric:tabular-nums;color:#7A7F8C;font-weight:700;font-size:13px;padding:0 4px;white-space:nowrap}
+</style></head>
+<body>
+<div id="wrap"><div id="frame"><div id="stage"></div></div></div>
+<div id="bar">
+ <button class="ib" id="bPrev" title="上一步（←）"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <span id="cnt"></span>
+ <button class="ib" id="bNext" title="下一步（→ / 空白鍵）"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+ <span class="sep"></span>
+ <div id="info"><div id="ttl"></div><div id="segs"></div></div>
+ <span class="sep"></span>
+ <button class="ib" id="bAuto" title="自動播放（A）"><svg viewBox="0 0 24 24" class="fill"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+ <button class="ib" id="bFull" title="全螢幕（F）"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<script>
+
+const C={主管:'#3B6FD9',承辦人:'#2E9E6B',系統:'#7A7F8C'};
+const SC={未分配:'#9AA0AC',進行中:'#3B6FD9',待審核:'#8E5BD6',已完成:'#2E9E6B',異常待改善:'#D9534F',退回補正:'#D9534F',結案:'#1F2430'};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const p=(t,a,d=.6)=>ease((t-a)/d);
+const lerp=(a,b,u)=>a+(b-a)*u;
+const ap=(t,a,d=.5)=>{const u=p(t,a,d);return `opacity:${u};transform:translateY(${(1-u)*14}px);`};
+const fmt=s=>s.replace(/【(.+?)】/g,(m,r)=>`<b style="color:${C[r]?lighten(C[r]):'#fff'}">【${r}】</b>`);
+function lighten(c){return {'#3B6FD9':'#8DB0FF','#2E9E6B':'#7FE0B0','#D98A1F':'#FFC46B','#7A7F8C':'#C9CDD6'}[c]||c}
+const PANEL='background:#F2F0EB;border-color:#F2F0EB;box-shadow:none;';
+const box=(x,y,w,h,inner,st='')=>`<div class="box" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${st}">${inner}</div>`;
+const pill=(s,txt)=>`<span class="pill" style="background:${SC[s]||C[s]||'#999'}">${txt||s}</span>`;
+const role=r=>`<span class="pill" style="background:${C[r]}">${r}</span>`;
+const hdr=(n,t,tt)=>`<div class="hdr" style="${ap(tt,0.1)}"><span class="n">${n}</span>${t}</div>`;
+function cap(t,list){if(!window.CAPS)return '';let cur=null;for(const c of list)if(t>=c[0])cur=c;if(!cur)return '';
+ return `<div class="cap" style="${ap(t,cur[0],.35)}"><span class="in">${fmt(cur[1])}</span></div>`}
+function track(t,kf,d=.8){let x=kf[0][1],y=kf[0][2];for(let i=1;i<kf.length;i++){const u=p(t,kf[i][0],d);x=lerp(x,kf[i][1],u);y=lerp(y,kf[i][2],u);}return [x,y]}
+function stamp(t,a,txt,col,x,y){if(t<a)return '';const u=p(t,a,.35);const s=lerp(1.8,1,u);
+ return `<div class="stamp" style="left:${x}px;top:${y}px;color:${col};border-color:${col};background:rgba(255,255,255,.85);opacity:${u};transform:rotate(-10deg) scale(${s})">${txt}</div>`}
+function at(t,list){let v=list[0][1];for(const c of list)if(t>=c[0])v=c[1];return v}
+
+const ITEMS=[['A','門禁管理','v3'],['B','帳號權限','v2'],['C','備份紀錄','v1'],['D','資產盤點','v4'],['E','弱點掃描','v2'],['F','教育訓練','v1'],['G','委外管理','v1']];
+const WHO=['王','林','陳'];
+
+/* ---------- S1 title ---------- */
+function s1(t){
+ return `<div class="a" style="inset:0;background:#1F2430"></div><div class="a" style="left:0;top:120px;width:1280px;text-align:center;${ap(t,.2,.7)}">
+  <div style="font-size:22px;color:#E0A100;font-weight:800;letter-spacing:4px">稽核流程解說</div>
+  <div style="font-size:64px;font-weight:900;margin-top:10px;color:#fff">一次稽核怎麼完成？</div></div>`
+ +box(200,330,420,190,`<div style="padding:22px 28px"><div class="bt">稽核案件</div><div class="bd">一次定期或不定期的稽核<br>例：<span class="mono" style="font-weight:700;color:#1F2430">AUDIT-115-001</span></div></div>`,ap(t,1.6))
+ +box(660,330,420,190,`<div style="padding:22px 28px"><div class="bt">稽核項目</div><div class="bd">案件內逐項檢查的題目<br>建立時一次帶入全部，之後不能增減</div></div>`,ap(t,2.8))
+}
+/* ---------- S2 roles ---------- */
+function s2(t){
+ const R=[['主管','建立案件、分配項目<br>逐項審核<br>整案核准（結案）'],['承辦人','檢查項目、送審<br>回報補正進度'],['系統','資料庫自動處理<br>（帶入、補正要求、結案）']];
+ let h=hdr('00','誰在流程中？',t);
+ R.forEach((r,i)=>{const x=220+i*290;
+  h+=box(x,170,260,300,`<div style="height:14px"></div>
+   <div style="padding:26px 24px;text-align:center"><div style="width:74px;height:74px;border-radius:50%;background:${C[r[0]]};color:#fff;font-size:34px;font-weight:900;line-height:74px;margin:0 auto 14px">${r[0][0]}</div>
+   <div style="font-size:24px;font-weight:800;margin-bottom:8px">${r[0]}</div><div class="bd" style="font-size:16px">${r[1]}</div></div>`,PANEL+ap(t,.5+i*.6));});
+ return h+cap(t,[[3.2,'以下用【主管】【承辦人】【系統】標示由誰執行']]);
+}
+/* ---------- S3 setup ---------- */
+function s3(t){
+ let h=hdr('01','建立案件與分配',t);
+ // catalog
+ h+=box(50,100,310,500,`<div style="padding:16px 18px;font-size:19px;font-weight:800">稽核項目目錄</div>`,PANEL+ap(t,.3));
+ ITEMS.forEach((it,i)=>{const y=155+i*58;const st=i==6?ap(t,1.5):ap(t,.5+i*.08);
+  const hl=i==6&&t<4.5?`background:#EAF0FF;border-color:${C.主管};`:'';
+  h+=`<div class="box" style="left:66px;top:${y}px;width:278px;height:48px;border-radius:10px;box-shadow:none;${hl}${st}"><div style="padding:10px 14px;font-size:16px;font-weight:700;display:flex;justify-content:space-between"><span>項目 ${it[0]}・${it[1]}</span><span class="tag">最新 ${it[2]}</span></div></div>`;});
+ if(t>=1.5) h+=`<div class="a" style="left:66px;top:552px;width:280px;font-size:13px;line-height:1.4;color:${C.主管};font-weight:700;${ap(t,1.5)}">＋ 需要新題目時，主管先到<br>「稽核項目管理」新增</div>`;
+ // case panel
+ h+=box(400,100,830,500,`<div style="padding:18px 24px;display:flex;align-items:center;gap:16px">
+   <span class="mono" style="font-size:22px;font-weight:800">AUDIT-115-001</span><span style="font-size:17px;color:#5A5F6B">115 年度第 1 次定期稽核・115/12</span>
+   <span style="margin-left:auto;font-size:15px;font-weight:700">建立者 ${role('主管')}</span></div>`,PANEL+ap(t,3.6));
+ ITEMS.forEach((it,i)=>{const fx=0.6;const c=i%4,r=Math.floor(i/4);const tx=425+c*198,ty=190+r*140;const sx=66,sy=155+i*58;
+  const st=5.4+i*.15;if(t<st)return;const u=p(t,st,.8);const x=lerp(sx,tx,u),y=lerp(sy,ty,u),w=lerp(278,182,u),hh=lerp(48,118,u);
+  const asg=8.4+i*.15;const s=t>=asg+.3?'進行中':'未分配';
+  const who=t>=asg?`<div style="margin-top:8px;font-size:14px;${ap(t,asg,.3)}">${role('承辦人').replace('承辦人',WHO[i%3])} 期限 12/20</div>`:'';
+  h+=`<div class="box" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px;border-radius:10px;overflow:hidden"><div style="padding:10px 14px">
+   <div style="font-size:16px;font-weight:700;white-space:nowrap">項目 ${it[0]}・${it[1]}</div>
+   <div style="margin-top:6px;opacity:${u}">${pill(s)} <span class="tag">${it[2]}</span></div>${who}</div></div>`;});
+ return h+cap(t,[[.3,'建立案件前，先確認項目目錄是否需要新增題目'],[3.6,'【主管】新增稽核案件：填寫編號、名稱、年月'],[5.4,'【系統】自動帶入目錄中「全部」項目的最新版本，皆為未分配'],[8.4,'【主管】項目分配：逐項指派承辦人與項目期限']]);
+}
+/* ---------- S4 item loop ---------- */
+function s4(t){
+ let h=hdr('02','單一項目的審核循環',t);
+ const lanes=[['承辦人',90,205],['主管',305,205],['系統',520,105]];
+ lanes.forEach((l,i)=>{h+=`<div class="a" style="left:40px;top:${l[1]}px;width:1200px;height:${l[2]}px;border-radius:14px;background:${C[l[0]]}14;border:1px dashed ${C[l[0]]}55;${ap(t,.1+i*.15)}"></div>
+   <div class="a" style="left:58px;top:${l[1]+l[2]/2-14}px;${ap(t,.1+i*.15)}">${role(l[0])}</div>`});
+ const P1=[175,122],P2=[450,122],P3=[715,337],P6=[980,337];
+ const [x,y]=track(t,[[0,...P1],[3.0,...P2],[5.5,...P3],[9.8,...P2],[12.6,...P3],[15.4,...P6]]);
+ const s=at(t,[[0,'進行中'],[3.6,'待審核'],[7.3,'異常待改善'],[13.2,'待審核'],[15.1,'已完成']]);
+ const v=at(t,[[0,''],[3.6,'v1'],[13.2,'v2']]);
+ const f=k=>clamp((t-.8-k*.6)/.6);
+ const lock=t>=3.6?`<span class="tag" style="background:#1F2430;color:#fff">已鎖定</span>`:'';
+ const bar=(w,c='#CFC8B8')=>`<span style="display:inline-block;height:9px;width:${w}px;border-radius:5px;background:${c};vertical-align:middle"></span>`;
+ h+=`<div class="box" style="left:${x}px;top:${y}px;width:250px;height:162px;${ap(t,.3)}"><div style="padding:12px 16px;font-size:14px;line-height:1.75">
+   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">項目 B・帳號權限</b>${v?`<span class="tag" style="background:#8E5BD6;color:#fff">${v}</span>`:''}</div>
+   <div style="display:flex;justify-content:space-between;align-items:center">${pill(s)}<span style="font-size:12px;color:#5A5F6B">期限 12/20 ${lock}</span></div>
+   <div>結論 ${bar(140*f(0))}</div><div>理由 ${bar(140*f(1))}</div>
+   <div style="display:flex;justify-content:space-between">佐證 <span class="mono" style="font-size:12px;opacity:${f(2)}">acct_review.pdf</span></div>
+   </div></div>`;
+ if(t>=7&&t<9.9) h+=stamp(t,7,'退回',SC.異常待改善,x+70,y+40);
+ if(t>=14.6) h+=stamp(t,14.6,'核准',SC.已完成,x+70,y+40);
+ if(t>=7.4&&t<9.9) h+=`<div class="a" style="left:${x+250}px;top:${y+10}px;font-size:13px;color:#D9534F;font-weight:700;${ap(t,7.4)}">退回原因：缺少權限清單<br>補正期限 12/27</div>`;
+ // single system box: follows the item card and updates per step
+ {const prog=clamp((t-10.6)/1.6);
+  const S=[[0,'草稿','已儲存','#7A7F8C','結論・理由・佐證檔名'],
+   [3.4,'版本 v1','待審核',SC.待審核,'不可修改・期限 12/20 已鎖定'],
+   [5.8,'版本 v1','審核中',SC.待審核,'提供最新版本給主管審核'],
+   [7.3,'補正要求 #1','未結案',SC.異常待改善,'補正期限 12/27・自動建立'],
+   [10.2,'補正要求 #1','未結案',SC.異常待改善,null],
+   [13.0,'版本 v2','待審核',SC.待審核,'重新送審・主管審核最新版本'],
+   [15.1,'項目已完成','已完成',SC.已完成,'補正要求 #1 自動結案']];
+  let cur=S[0];for(const r of S)if(t>=r[0])cur=r;
+  const g=t>=cur[0]&&t<cur[0]+1.3&&cur[0]>0?'box-shadow:0 0 0 4px #E0A10066;border-color:#E0A100;':'';
+  const det=cur[4]!==null?`<div style="margin-top:8px;color:#5A5F6B;font-size:14px;${ap(t,cur[0],.3)}">${cur[4]}</div>`
+   :`<div style="margin-top:6px;color:#5A5F6B;font-size:14px">補正進度 ${Math.round(prog*100)}%</div><div style="margin-top:6px;height:8px;border-radius:4px;background:#EEE9DE"><div style="height:8px;width:${prog*100}%;border-radius:4px;background:${C.承辦人}"></div></div>`;
+  h+=box(x,527,250,90,`<div style="padding:10px 16px;font-size:15px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${cur[1]}</b><span class="pill" style="background:${cur[3]}">${cur[2]}</span></div>${det}</div>`,ap(t,.6)+g);}
+ // static hints
+ h+=`<div class="lbl" style="left:181px;top:97px;${ap(t,.3)}">① 草稿</div><div class="lbl" style="left:456px;top:97px;${ap(t,3)}">② 送審</div><div class="lbl" style="left:721px;top:312px;${ap(t,5.5)}">③ 逐項審核</div><div class="lbl" style="left:986px;top:312px;${ap(t,15.4)}">④ 已完成</div>`;
+ return h+cap(t,[[.3,'【承辦人】檢查項目：填寫結論、理由與佐證檔名，儲存草稿'],[3,'【承辦人】送審：保留不可修改的版本，項目期限鎖定'],[5.5,'【主管】逐項審核最新版本'],[7,'【主管】退回並填寫原因與補正期限 →【系統】自動建立補正要求'],[9.8,'【承辦人】缺失追蹤：回報補正進度、修改草稿'],[12.6,'重新送審產生新版本 v2，主管審核的是最新版本'],[14.6,'【主管】核准 → 項目已完成，【系統】未結案的補正要求自動結案']]);
+}
+/* ---------- S5 state machine ---------- */
+const N={S:[130,175],A:[130,350],B:[370,350],C:[620,350],D:[910,200],E:[910,500],F:[1150,200]};
+const NL={A:'未分配',B:'進行中',C:'待審核',D:'已完成',E:'異常待改善'};
+const E={
+ sA:{a:[130,187],b:[130,322],l:'建立案件時帶入',lx:142,ly:245},
+ AB:{a:[200,350],b:[295,350],l:'主管指派',lx:212,ly:318},
+ BC:{a:[440,350],b:[545,350],l:'承辦人送審',lx:448,ly:318},
+ CD:{a:[650,322],c:[690,200],b:[830,200],l:'主管核准',lx:690,ly:168},
+ CE:{a:[640,378],c:[660,520],b:[830,505],l:'主管退回＋補正要求',lx:560,ly:500},
+ EC:{a:[845,472],c:[760,440],b:[690,370],l:'回報進度後<br>重新送審',lx:790,ly:375},
+ DF:{a:[985,200],b:[1135,200],l:'主管整案核准',lx:1000,ly:168},
+};
+function bz(e,u){const [a,b]=[e.a,e.b];if(!e.c)return [lerp(a[0],b[0],u),lerp(a[1],b[1],u)];const c=e.c,m=1-u;return [m*m*a[0]+2*m*u*c[0]+u*u*b[0],m*m*a[1]+2*m*u*c[1]+u*u*b[1]]}
+function s5(t){
+ let h=hdr('03','項目狀態一覽',t);
+ const hops=[['sA',.8],['AB',2.0],['BC',3.2],['CE',4.6],['EC',7.0],['CD',8.4],['DF',9.8]];
+ let cur=null;for(const hp of hops)if(t>=hp[1])cur=hp;
+ const used=new Set(hops.filter(hp=>t>=hp[1]).map(hp=>hp[0]));
+ let svg=`<svg class="a" style="left:0;top:0;${ap(t,.3)}" width="1280" height="720"><defs>
+  <marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#B5AFA0"/></marker>
+  <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1F2430"/></marker></defs>`;
+ for(const k in E){const e=E[k];const d=e.c?`M${e.a}Q${e.c} ${e.b}`:`M${e.a}L${e.b}`;const on=used.has(k);const act=cur&&cur[0]==k&&t<cur[1]+1.2;
+  svg+=`<path d="${d}" fill="none" stroke="${act?'#E0A100':on?'#1F2430':'#B5AFA0'}" stroke-width="${act?4:on?2.5:2}" marker-end="url(#${on||act?'m1':'m0'})"/>`;}
+ svg+=`<circle cx="${N.S[0]}" cy="${N.S[1]}" r="11" fill="#1F2430"/><circle cx="${N.F[0]}" cy="${N.F[1]}" r="15" fill="none" stroke="#1F2430" stroke-width="3"/><circle cx="${N.F[0]}" cy="${N.F[1]}" r="9" fill="#1F2430"/></svg>`;
+ h+=svg;
+ for(const k in E){const e=E[k];h+=`<div class="lbl" style="left:${e.lx}px;top:${e.ly}px;${ap(t,.5)}">${e.l}</div>`}
+ // token location node
+ let at_=null;if(cur&&t>=cur[1]+.9)at_=E[cur[0]].b;
+ for(const k in NL){const [cx,cy]=N[k];const here=cur&&t>=cur[1]+.9&&({sA:'A',AB:'B',BC:'C',CD:'D',CE:'E',EC:'C',DE:'E',DF:'F'})[cur[0]]==k;
+  h+=`<div class="box" style="left:${cx-75}px;top:${cy-28}px;width:150px;height:56px;border-radius:28px;text-align:center;line-height:52px;font-size:19px;font-weight:800;border:2px solid ${SC[NL[k]]};color:${SC[NL[k]]};${here?`background:${SC[NL[k]]};color:#fff;box-shadow:0 0 0 8px ${SC[NL[k]]}33;`:''}${ap(t,.3)}">${NL[k]}</div>`;}
+ if(cur){const u=clamp((t-cur[1])/.9);const e=ease(u);const [px,py]=bz(E[cur[0]],e);
+  if(u<1)h+=`<div class="a" style="left:${px-11}px;top:${py-11}px;width:22px;height:22px;border-radius:50%;background:#E0A100;box-shadow:0 0 0 6px #E0A10044"></div>`;}
+ if(t>=5.6) h+=`<div class="a" style="left:1000px;top:520px;background:#FFF6E0;border:1px solid #E0C27A;border-radius:10px;padding:8px 14px;font-size:15px;line-height:1.5;${ap(t,5.6)}">主管端：<b>異常待改善</b><br>承辦人端顯示：<b>退回補正</b></div>`;
+ if(t>=9.8) h+=`<div class="lbl" style="left:1100px;top:232px;font-size:16px;color:#1F2430;${ap(t,10.6)}">結案</div>`;
+ return h+cap(t,[[.8,'建立案件時帶入，狀態為「未分配」'],[2.0,'【主管】指派 → 進行中'],[3.2,'【承辦人】送審 → 待審核'],[4.6,'【主管】退回並建立補正要求 → 異常待改善'],[7.0,'【承辦人】回報進度後重新送審 → 待審核'],[8.4,'【主管】核准 → 已完成（已完成的項目不會再被退回）'],[9.8,'全部項目已完成 →【主管】整案核准 → 結案']]);
+}
+/* ---------- S6 case level ---------- */
+function s6(t){
+ let h=hdr('04','整案核准與結案',t);
+ const badge=at(t,[[0,['進行中','進行中']],[1.6,['已完成','項目全數核准']],[4.2,['結案','結案']]]);
+ h+=box(40,100,440,470,`<div style="padding:16px 20px;display:flex;align-items:center;gap:12px"><span class="mono" style="font-size:20px;font-weight:800">AUDIT-115-001</span><span style="margin-left:auto">${pill(badge[0],badge[1])}</span></div>`,PANEL+ap(t,.2));
+ ITEMS.forEach((it,i)=>{const c=i%3,r=Math.floor(i/3);const x=60+c*138,y=175+r*80;
+  let s='已完成';if(i==3&&t<.9)s='待審核';if(i==6&&t<1.5)s='待審核';
+  const hl=(i==3&&t>=.9&&t<1.6)||(i==6&&t>=1.5&&t<2.2)?'box-shadow:0 0 0 4px #2E9E6B44;':'box-shadow:none;';
+  h+=`<div class="box" style="left:${x}px;top:${y}px;width:128px;height:66px;border-radius:10px;${hl}${ap(t,.3+i*.06)}"><div style="padding:7px 10px;font-size:14px;font-weight:700">項目 ${it[0]}<div style="margin-top:3px">${pill(s)}</div></div></div>`;});
+ const allDone=t>=1.5;
+ h+=`<div class="a" style="left:60px;top:430px;font-size:16px;font-weight:700;color:${allDone?SC.已完成:'#9AA0AC'};${ap(t,.5)}">${allDone?'✓ 全部項目已核准，可以整案核准':'尚有項目審核中'}</div>`;
+ const nb=(x,y,w,hh,txt,on,st='')=>`<div class="box" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:19px;font-weight:800;${on?'box-shadow:0 0 0 5px #E0A10055;border-color:#E0A100;':''}${st}">${txt}</div>`;
+ h+=`<svg class="a" style="left:0;top:0;${ap(t,1.8)}" width="1280" height="720"><defs><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8F897A"/></marker></defs>
+  <g stroke="#8F897A" stroke-width="2.2" fill="none" marker-end="url(#k)"><path d="M490,290L585,290"/><path d="M825,290L915,290"/></g></svg>`;
+ h+=nb(590,230,230,120,`<div><span style="color:${C.主管};font-size:15px">主管（建立案件者）</span><br>整案核准</div>`,t>=2.6&&t<4.2,ap(t,1.8));
+ h+=nb(920,230,230,120,'案件結案',t>=4.2,ap(t,1.8)+(t>=4.2?'background:#1F2430;color:#fff;':''));
+ h+=`<div class="a" style="left:590px;top:390px;width:560px;background:#FFF6E0;border:1px solid #E0C27A;border-radius:12px;padding:14px 18px;font-size:17px;line-height:1.6;${ap(t,3.0)}">每個項目都已通過逐項審核，<b>不會再退回整案</b><br><span style="font-size:14px;color:#5A5F6B">不需要另外的整案送審，也沒有案件層級的補正要求</span></div>`;
+ if(t>=2.4){const [x,y]=track(t,[[0,470,190],[2.6,640,190],[4.2,975,190]]);
+  if(t<5.2)h+=`<div class="a mono" style="left:${x}px;top:${y}px;background:#E0A100;color:#1F2430;font-size:13px;font-weight:800;padding:3px 10px;border-radius:8px;${ap(t,2.4,.3)}">AUDIT-115-001</div>`;}
+ if(t>=4.6)h+=stamp(t,4.6,'案件結案',SC.已完成,780,540);
+ return h+cap(t,[[.3,'每個項目都審核通過後，整案就可以完成'],[2.6,'【主管】整案核准（由建立案件的主管執行）'],[4.2,'【主管】核准 → 案件結案']]);
+}
+/* ---------- S7 rules ---------- */
+function s7b(t){
+ let h=hdr('05','規則重點',t);
+ const R=[['權限',['承辦人只看得到、編輯指派給自己的項目','逐項審核：指派該項目的主管','整案核准（結案）：建立案件的主管']],
+  ['整案核准條件',['案件內全部項目都已核准','項目都通過後不會再退回整案']],
+  ['不能做的事',['案件中的項目不能刪除、不能單獨加入','送審後項目期限不能改；延期改用退回時的補正期限','已完成的項目不會再被退回']],
+  ['版本',['每次送審都保留一個不可修改的版本','重新送審產生新版本，主管審核最新版本','主管「編輯項目」建立目錄新版本，只套用到之後建立的案件']],
+  ['衝突處理',['兩人同時處理同一筆資料時','後送出者看到「資料已被其他人更新」','畫面重新載入']]];
+ const pos=[[40,90,600,210],[660,90,580,210],[40,315,390,300],[450,315,390,300],[860,315,380,300]];
+ const RC=['#3B6FD9','#2E9E6B','#D9534F','#8E5BD6','#E0A100'];
+ R.forEach((r,i)=>{const [x,y,w,hh]=pos[i];h+=box(x,y,w,hh,`<div style="padding:16px 22px"><div style="font-size:21px;font-weight:800"><span class="circ" style="background:${RC[i]}">${i+1}</span>${r[0]}</div><ul class="r">${r[1].map(s=>`<li>${s}</li>`).join('')}</ul></div>`,PANEL+ap(t,.3+i*2.2));});
+ return h;
+}
+/* ---------- S8 end ---------- */
+function s8(t){
+ let h=hdr('05','尚未實作',t);
+ [['AI 助手','只是固定腳本，不會讀取文件內容'],['佐證檔案','只記錄檔名，不上傳實體檔案']].forEach((c,i)=>{
+  h+=box(58+i*600,150,564,160,`<div style="display:flex;align-items:center;height:100%;padding:0 30px;gap:22px"><span class="circ" style="background:#E0A100;color:#1F2430;width:60px;height:60px;font-size:30px;margin:0">!</span><div><div style="font-size:26px;font-weight:800">${c[0]}</div><div style="font-size:19px;color:#4A4F5C;margin-top:4px">${c[1]}</div></div></div>`,PANEL+ap(t,.4+i*.3));});
+ h+=`<div class="a" style="left:0;top:450px;width:1280px;text-align:center;${ap(t,3)}"><div style="font-size:40px;font-weight:900">建案 → 分配 → 逐項審核 → 整案核准結案</div><div style="margin-top:12px;font-size:18px;color:#7A7F8C">稽核流程解說・完</div></div>`;
+ return h;
+}
+const SCENES=[[s1,6.5],[s2,6.5],[s3,12],[s4,18],[s5,11.5],[s6,7.5],[s8,7]];
+
+const CUES=[[0.3, 1.6], [0.5], [0.3, 1.5, 3.6, 5.4, 8.4], [0.3, 3.0, 5.5, 7.0, 9.8, 12.6, 14.6], [0.8, 2.0, 3.2, 4.6, 7.0, 8.4, 9.8], [0.3, 2.6, 4.2], [0.4, 3.0]];
+const TITLES=["一次稽核怎麼完成？", "誰在流程中？", "建立案件與分配", "單一項目的審核循環", "項目狀態一覽", "整案核准與結案", "尚未實作"], NUMS=["", "00", "01", "02", "03", "04", "05"];
+const ICON_PLAY="<svg viewBox=\"0 0 24 24\" class=\"fill\"><path d=\"M8 5.5v13l11-6.5z\"/></svg>", ICON_PAUSE="<svg viewBox=\"0 0 24 24\" class=\"fill\"><rect x=\"7\" y=\"5.5\" width=\"3.6\" height=\"13\" rx=\"1\"/><rect x=\"13.4\" y=\"5.5\" width=\"3.6\" height=\"13\" rx=\"1\"/></svg>";
+const stage=document.getElementById('stage'), frame=document.getElementById('frame'), $=id=>document.getElementById(id);
+let I=0,K=0,from=0,to=0,t0=0,playing=false,auto=false,raf=null,autoTimer=null;
+const SPEED=1.25;
+function rawRange(i,k){const c=CUES[i],D=SCENES[i][1];return [k==0?0:c[k], k+1<c.length?c[k+1]:D-.45];}
+// end each step where its motion actually stops, so a press never lands on a still frame
+const END=CUES.map((c,i)=>c.map((_,k)=>{const [a,b]=rawRange(i,k),f=SCENES[i][0],last=f(b-.001);let e=a;
+  for(let t=b-.001;t>a;t-=1/30){if(f(t)!==last){e=t+1/30;break}}return Math.min(b-.001,e+.05);}));
+function range(i,k){return [rawRange(i,k)[0],END[i][k]]}
+function draw(t){const o=clamp(t/.4);stage.innerHTML=`<div class="a" style="inset:0;opacity:${o}">${SCENES[I][0](t)}</div>`;}
+function play(i,k,instant){
+  I=i;K=k;[from,to]=range(i,k);cancelAnimationFrame(raf);clearTimeout(autoTimer);ui();
+  if(instant||to<=from){playing=false;draw(rawRange(i,k)[1]-.001);maybeAuto();return}
+  playing=true;t0=performance.now();loop();
+}
+function loop(){const t=from+(performance.now()-t0)/1000*SPEED;if(t>=to){finish();return}draw(t);raf=requestAnimationFrame(loop)}
+function finish(){cancelAnimationFrame(raf);playing=false;draw(rawRange(I,K)[1]-.001);maybeAuto()}
+function maybeAuto(){clearTimeout(autoTimer);if(auto&&!playing)autoTimer=setTimeout(()=>{if(auto)next(true)},2200)}
+function next(fromAuto){
+  if(playing&&!fromAuto){finish();return}
+  if(K+1<CUES[I].length)play(I,K+1);
+  else if(I+1<SCENES.length)play(I+1,0);
+  else if(auto){auto=false;ui()}
+}
+function prev(){if(K>0)play(I,K-1,true);else if(I>0)play(I-1,CUES[I-1].length-1,true);}
+function go(i){play(i,0)}
+function ui(){
+  $('cnt').textContent=`${String(I+1).padStart(2,'0')} / ${String(SCENES.length).padStart(2,'0')}`;
+  $('ttl').innerHTML=(NUMS[I]?`<b>${NUMS[I]}</b>`:'')+TITLES[I];
+  $('segs').innerHTML=CUES.map((c,i)=>`<span data-i="${i}" style="width:${i==I?44:18}px" title="${TITLES[i]}"><i style="width:${i<I?100:i==I?(K+1)/c.length*100:0}%"></i></span>`).join('');
+  $('bPrev').disabled=I==0&&K==0;$('bNext').disabled=I==SCENES.length-1&&K==CUES[I].length-1&&!playing;
+  $('bAuto').innerHTML=auto?ICON_PAUSE:ICON_PLAY;$('bAuto').classList.toggle('on',auto);$('bAuto').title=auto?'暫停自動播放（A）':'自動播放（A）';
+}
+function toggleAuto(){auto=!auto;ui();if(auto){if(!playing)next(true)}else clearTimeout(autoTimer)}
+function toggleFull(){if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else document.exitFullscreen()}
+function fit(){const w=innerWidth-32,h=innerHeight-88-24;frame.style.transform=`scale(${Math.min(w/1280,h/720)})`}
+addEventListener('resize',fit);fit();
+// buttons never keep focus, so Space/Enter is handled once by the key handler
+document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('mousedown',e=>e.preventDefault()));
+frame.addEventListener('click',()=>next());
+$('bNext').onclick=()=>next();$('bPrev').onclick=prev;$('bAuto').onclick=toggleAuto;$('bFull').onclick=toggleFull;
+$('segs').addEventListener('click',e=>{const s=e.target.closest('span[data-i]');if(s)go(+s.dataset.i)});
+addEventListener('keydown',e=>{
+  if(e.repeat&&e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  if(['ArrowRight',' ','PageDown','Enter','ArrowDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp','Backspace','ArrowUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key=='Home')go(0);else if(e.key=='End')play(SCENES.length-1,CUES[SCENES.length-1].length-1,true);
+  else if(/^[1-9]$/.test(e.key)&&+e.key<=SCENES.length)go(+e.key-1);
+  else if(e.key=='a'||e.key=='A')toggleAuto();else if(e.key=='f'||e.key=='F')toggleFull();
+});
+let idleT=null;function wake(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(!$('bar').matches(':hover'))document.body.classList.add('idle')},2800)}
+['mousemove','mousedown','keydown','touchstart'].forEach(ev=>addEventListener(ev,wake,{passive:true}));wake();
+window.__goto=(i,k)=>play(i,k,true);window.__state=()=>({I,K,playing,from,to});
+play(0,0);
+</script><!-- 簡報室返回入口：平時隱藏，滑鼠移到左上角才顯示 -->
+<style>
+#hub-corner{position:fixed;left:0;top:0;width:72px;height:72px;z-index:30}
+#hub-corner:hover,#hub-corner:focus-within{width:180px;height:88px}
+#hub-corner a{position:absolute;left:14px;top:14px;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border-radius:999px;
+  background:rgba(255,255,255,.9);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  border:1px solid rgba(31,36,48,.1);box-shadow:0 10px 30px rgba(31,36,48,.16);color:#1F2430;font-size:14px;font-weight:800;text-decoration:none;white-space:nowrap;
+  opacity:0;transform:translate(-24px,-24px) scale(.9);pointer-events:none;transition:opacity .25s,transform .25s}
+#hub-corner:hover a,#hub-corner a:focus-visible{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+#hub-corner a:hover{background:#1F2430;color:#fff}
+#hub-corner a:focus-visible{outline:3px solid #E0A100;outline-offset:2px}
+</style>
+<div id="hub-corner"><a href="../../" title="回到我的簡報室" onkeydown="event.stopPropagation()">‹ 簡報室</a></div>
+</body></html>
