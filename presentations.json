@@ -115,6 +115,26 @@
       "path": "presentations/audit-process-guide/",
       "cover": "assets/audit-process-guide.svg",
       "notes": "presentations/audit-process-guide/notes.html"
+    },
+    {
+      "id": "rex-dev-workflow",
+      "title": "REX 開發流程介紹",
+      "subtitle": "共同開發者的開發流程",
+      "description": "單頁流程文件：用七站路線圖整理從讀守則、開分支、驗證、寫紀錄到推送遠端的規則，並說明 CI、變更紀錄與本機環境。內容整理自 REX 稽核系統 repository 現行規則。",
+      "category": "流程說明",
+      "tags": [
+        "開發流程",
+        "Git",
+        "變更紀錄",
+        "新手入門"
+      ],
+      "slides": 7,
+      "updated": "2026-12-05",
+      "status": "已完成",
+      "path": "presentations/rex-dev-workflow/",
+      "cover": "assets/rex-dev-workflow.svg",
+      "unit": "章",
+      "notes": "presentations/rex-dev-workflow/notes.html"
     }
   ]
 }
