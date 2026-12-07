@@ -7,8 +7,8 @@ from urllib.parse import unquote, urlsplit
 import mimetypes
 
 ROOT = Path(__file__).resolve().parent
-LEGACY = {'/notes': '/presentations/service-harbor/notes.html',
-          '/speaker-notes.md': '/presentations/service-harbor/speaker-notes.md',
+LEGACY = {'/notes': '/old/service-harbor/notes.html',
+          '/speaker-notes.md': '/old/service-harbor/speaker-notes.md',
           '/index.html': '/'}
 TYPES = {'.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
          '.svg': 'image/svg+xml; charset=utf-8', '.md': 'text/plain; charset=utf-8',
@@ -41,7 +41,7 @@ class Handler(BaseHTTPRequestHandler):
         target = (ROOT / path.lstrip('/')).resolve()
         if not target.is_relative_to(ROOT):
             return self.send_content(404)
-        allowed = path in ('/', '/presentations.json', '/manifest.webmanifest', '/sw.js') or path.startswith(('/presentations/', '/assets/'))
+        allowed = path in ('/', '/presentations.json', '/manifest.webmanifest', '/sw.js') or path.startswith(('/presentations/', '/assets/', '/old/'))
         if not allowed:
             return self.send_content(404, '找不到這個頁面。'.encode())
         if target.is_dir():

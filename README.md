@@ -11,17 +11,9 @@
 
 「準備下一份簡報」會整理並複製製作需求，交由助理製作，不會直接呼叫 AI 或自動產生新內容。
 
-目前收錄：
+目前收錄的簡報以 `presentations.json` 為準，首頁會自動讀取。較早的 Service Harbor、Fork Quest、AI Agent 入門、RAG 與 Grok Bot 五份已從目錄隱藏，封存在 [`old/`](old/)，檔案仍可直接開啟。
 
-| 簡報 | 內容 | 頁數 |
-| --- | --- | --- |
-| [Service Harbor](presentations/service-harbor/) | 服務管理的圖像動畫、原版前端展示與摘要講稿 | 13 |
-| [Fork Quest](presentations/fork-quest/) | Codex Fork、Git 分支、Worktree 與 GitHub 協作的互動課程 | 6 章 |
-| [AI Agent 入門](presentations/ai-agent-guide/) | 適合報告的 20 章 AI 圖解，介紹記憶、RAG、研究查核與交接，附延伸練習及範本 | 20 章 |
-| [為什麼大量資料會讓 RAG 找不到正確答案？](presentations/rag-to-wiki/) | 以訂單 API 逾時與 CHG-2841 案例，介紹 Top-K 限制、LLMWiki 知識整合及適用前提 | 12 |
-| [Grok Bot：Agent 團隊架構](presentations/grok-bot-agent-architecture/) | 固定滿版流程圖，說明三層責任、主管分工、資料交接與成果驗收 | 12 |
-
-Service Harbor 的主機、服務與日誌使用虛構資料；介面不會連接正式系統。
+Service Harbor（`old/service-harbor/`）的主機、服務與日誌使用虛構資料；介面不會連接正式系統。
 
 ## 手機、平板與安裝成 App
 
@@ -41,7 +33,7 @@ python3 serve.py
 
 預設綁定 `0.0.0.0:49183`。用 `http://<這台電腦的區網 IP>:49183/` 開啟入口。可用 `--host` 與 `--port` 改變監聽位置。
 
-舊的 `/notes` 與 `/speaker-notes.md` 會轉向 Service Harbor 的新位置；舊入口的 `#slide-數字` 也會轉到對應簡報。帶有查詢參數的本機網址會轉到不帶參數的網址。
+舊的 `/notes` 與 `/speaker-notes.md` 會轉向封存的 Service Harbor（`old/service-harbor/`）；舊入口的 `#slide-數字` 也會轉到該簡報。帶有查詢參數的本機網址會轉到不帶參數的網址。
 
 如需以使用者服務常駐：
 
@@ -70,7 +62,7 @@ Actions 會推送新的提交，本機作業前請先 `git pull`。本機也可�
 
 ```text
 presentations/
-  service-harbor/
+  existing-topic/
     index.html
     notes.html
     speaker-notes.md
@@ -121,6 +113,7 @@ try {
 - `index.html`：入口外觀、搜尋、篩選、收藏與需求草稿。
 - `presentations.json`：簡報清單；只收錄實際完成的內容。
 - `presentations/`：簡報與講稿，每份獨立保存。
+- `old/`：已從目錄隱藏的舊簡報封存。
 - `assets/`：SVG 封面與公開資源。
 - `serve.py`：本機 HTTP 服務與舊網址導向。
 - `scripts/`：登錄簡報與產生靜態講稿的輔助程式。
