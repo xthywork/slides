@@ -2,97 +2,49 @@
   "version": 1,
   "presentations": [
     {
-      "id": "audit-process-guide",
-      "title": "稽核流程解說",
-      "subtitle": "一次稽核怎麼完成？",
-      "description": "7 頁動畫圖解：從建立案件、分配項目、逐項審核與補正循環，到整案核准結案，搞懂主管、承辦人與系統各自負責什麼。範例案件為教學示意資料。",
-      "category": "流程說明",
-      "tags": [
-        "圖像動畫",
-        "稽核流程",
-        "狀態流轉",
-        "新手入門"
-      ],
-      "slides": 7,
-      "updated": "2026-12-05",
-      "status": "已完成",
-      "path": "presentations/audit-process-guide/",
-      "cover": "assets/audit-process-guide.svg",
-      "notes": "presentations/audit-process-guide/notes.html"
-    },
-    {
-      "id": "rex-dev-workflow",
-      "title": "REX 開發流程介紹",
-      "subtitle": "共同開發者的開發流程",
-      "description": "單頁流程文件：用七站路線圖整理從讀守則、開分支、驗證、寫紀錄到推送遠端的規則，並說明 CI、變更紀錄與本機環境。內容整理自 REX 稽核系統 repository 現行規則。",
-      "category": "流程說明",
-      "tags": [
-        "開發流程",
-        "Git",
-        "變更紀錄",
-        "新手入門"
-      ],
-      "slides": 7,
-      "updated": "2026-12-05",
-      "status": "已完成",
-      "path": "presentations/rex-dev-workflow/",
-      "cover": "assets/rex-dev-workflow.svg",
-      "unit": "章",
-      "notes": "presentations/rex-dev-workflow/notes.html"
-    },
-    {
-      "id": "herdr-279a14",
-      "title": "Herdr 入門：基本操作",
-      "subtitle": "一個畫面，管好每個 AI 助手",
-      "description": "23 頁零基礎教材：認識 Herdr 的工作區、分頁與窗格，學會前綴鍵、分割切換、導覽器跳到卡住的 agent，以及複製模式與離開後重新連回。畫面內容為示意。",
-      "category": "工具介紹",
-      "tags": [
-        "終端機",
-        "AI Agent",
-        "快捷鍵",
-        "新手入門"
-      ],
-      "slides": 23,
-      "updated": "2026-12-07",
-      "status": "已完成",
-      "path": "presentations/herdr-279a14/",
-      "cover": "assets/herdr-279a14.svg",
-      "notes": "presentations/herdr-279a14/notes.html",
-      "source": "Herdr 入門：基本操作.html"
-    },
-    {
-      "id": "deck-be68d1",
-      "title": "網站服務架構入門",
-      "subtitle": "從 HTTP Server 到 systemd 與 Nginx",
-      "description": "40 頁零基礎教材：用餐廳比喻理解 HTTP、啟動第一個網站，再用 systemd 讓服務自動啟動與記錄 log，最後以 Nginx 反向代理統一入口並加上 HTTPS。",
-      "category": "互動教學",
-      "tags": [
-        "Linux",
-        "Nginx",
-        "systemd",
-        "新手入門"
-      ],
-      "slides": 40,
-      "updated": "2026-12-07",
-      "status": "已完成",
-      "path": "presentations/deck-be68d1/",
-      "cover": "assets/deck-be68d1.svg",
-      "notes": "presentations/deck-be68d1/notes.html",
-      "source": "網站服務架構入門.html"
-    },
-    {
-      "id": "deck-2a684f",
-      "title": "蝦皮台灣本土店真相",
+      "id": "ai-agent-e63efa",
+      "title": "AI Agent 入門",
       "subtitle": "",
-      "description": "從商品頁的蛛絲馬跡、租號產業鏈，到消費者怎麼避雷。",
+      "description": "從「問一句、得一句」，走到「今天做不完， 明天換個對話也能接著做」。",
       "category": "未分類",
       "tags": [],
       "updated": "2026-12-07",
       "status": "已完成",
-      "path": "presentations/deck-2a684f/",
-      "cover": "assets/deck-2a684f.svg",
+      "path": "presentations/ai-agent-e63efa/",
+      "cover": "assets/ai-agent-e63efa.svg",
       "auto": true,
-      "source": "蝦皮台灣本土店真相.html"
+      "source": "AI Agent 入門.html",
+      "added": "2026-12-07T12:13:34Z"
+    },
+    {
+      "id": "inside-llm-3d7c81",
+      "title": "Inside LLM · 大模型是如何思考的",
+      "subtitle": "",
+      "description": "從一句「床前明月光」出發，看 AI 怎麼把文字變成數字、讀懂上下文，再一個字一個字猜出答案。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/inside-llm-3d7c81/",
+      "cover": "assets/inside-llm-3d7c81.svg",
+      "auto": true,
+      "source": "Inside LLM · 大模型是如何思考的.html",
+      "added": "2026-12-07T12:13:34Z"
+    },
+    {
+      "id": "rag-llm-wiki-llm-2b516c",
+      "title": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例",
+      "subtitle": "",
+      "description": "先學會查證據，再讓模型記住、撐住整個實驗室的人數，最後落地成中醫辨證診斷。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/rag-llm-wiki-llm-2b516c/",
+      "cover": "assets/rag-llm-wiki-llm-2b516c.svg",
+      "auto": true,
+      "source": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例.html",
+      "added": "2026-12-07T12:13:34Z"
     },
     {
       "id": "service-harbor-b8d90c",
@@ -112,49 +64,106 @@
       "path": "presentations/service-harbor-b8d90c/",
       "cover": "assets/service-harbor-b8d90c.svg",
       "notes": "presentations/service-harbor-b8d90c/notes.html",
-      "source": "Service Harbor 入門簡報.html"
+      "source": "Service Harbor 入門簡報.html",
+      "added": "2026-12-07T08:11:13Z"
     },
     {
-      "id": "ai-agent-e63efa",
-      "title": "AI Agent 入門",
+      "id": "deck-2a684f",
+      "title": "蝦皮台灣本土店真相",
       "subtitle": "",
-      "description": "從「問一句、得一句」，走到「今天做不完， 明天換個對話也能接著做」。",
+      "description": "從商品頁的蛛絲馬跡、租號產業鏈，到消費者怎麼避雷。",
       "category": "未分類",
       "tags": [],
       "updated": "2026-12-07",
       "status": "已完成",
-      "path": "presentations/ai-agent-e63efa/",
-      "cover": "assets/ai-agent-e63efa.svg",
+      "path": "presentations/deck-2a684f/",
+      "cover": "assets/deck-2a684f.svg",
       "auto": true,
-      "source": "AI Agent 入門.html"
+      "source": "蝦皮台灣本土店真相.html",
+      "added": "2026-12-07T06:41:42Z"
     },
     {
-      "id": "inside-llm-3d7c81",
-      "title": "Inside LLM · 大模型是如何思考的",
-      "subtitle": "",
-      "description": "從一句「床前明月光」出發，看 AI 怎麼把文字變成數字、讀懂上下文，再一個字一個字猜出答案。",
-      "category": "未分類",
-      "tags": [],
+      "id": "herdr-279a14",
+      "title": "Herdr 入門：基本操作",
+      "subtitle": "一個畫面，管好每個 AI 助手",
+      "description": "23 頁零基礎教材：認識 Herdr 的工作區、分頁與窗格，學會前綴鍵、分割切換、導覽器跳到卡住的 agent，以及複製模式與離開後重新連回。畫面內容為示意。",
+      "category": "工具介紹",
+      "tags": [
+        "終端機",
+        "AI Agent",
+        "快捷鍵",
+        "新手入門"
+      ],
+      "slides": 23,
       "updated": "2026-12-07",
       "status": "已完成",
-      "path": "presentations/inside-llm-3d7c81/",
-      "cover": "assets/inside-llm-3d7c81.svg",
-      "auto": true,
-      "source": "Inside LLM · 大模型是如何思考的.html"
+      "path": "presentations/herdr-279a14/",
+      "cover": "assets/herdr-279a14.svg",
+      "notes": "presentations/herdr-279a14/notes.html",
+      "source": "Herdr 入門：基本操作.html",
+      "added": "2026-12-07T05:38:17Z"
     },
     {
-      "id": "rag-llm-wiki-llm-2b516c",
-      "title": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例",
-      "subtitle": "",
-      "description": "先學會查證據，再讓模型記住、撐住整個實驗室的人數，最後落地成中醫辨證診斷。",
-      "category": "未分類",
-      "tags": [],
+      "id": "deck-be68d1",
+      "title": "網站服務架構入門",
+      "subtitle": "從 HTTP Server 到 systemd 與 Nginx",
+      "description": "40 頁零基礎教材：用餐廳比喻理解 HTTP、啟動第一個網站，再用 systemd 讓服務自動啟動與記錄 log，最後以 Nginx 反向代理統一入口並加上 HTTPS。",
+      "category": "互動教學",
+      "tags": [
+        "Linux",
+        "Nginx",
+        "systemd",
+        "新手入門"
+      ],
+      "slides": 40,
       "updated": "2026-12-07",
       "status": "已完成",
-      "path": "presentations/rag-llm-wiki-llm-2b516c/",
-      "cover": "assets/rag-llm-wiki-llm-2b516c.svg",
-      "auto": true,
-      "source": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例.html"
+      "path": "presentations/deck-be68d1/",
+      "cover": "assets/deck-be68d1.svg",
+      "notes": "presentations/deck-be68d1/notes.html",
+      "source": "網站服務架構入門.html",
+      "added": "2026-12-07T05:38:17Z"
+    },
+    {
+      "id": "rex-dev-workflow",
+      "title": "REX 開發流程介紹",
+      "subtitle": "共同開發者的開發流程",
+      "description": "單頁流程文件：用七站路線圖整理從讀守則、開分支、驗證、寫紀錄到推送遠端的規則，並說明 CI、變更紀錄與本機環境。內容整理自 REX 稽核系統 repository 現行規則。",
+      "category": "流程說明",
+      "tags": [
+        "開發流程",
+        "Git",
+        "變更紀錄",
+        "新手入門"
+      ],
+      "slides": 7,
+      "updated": "2026-12-05",
+      "status": "已完成",
+      "path": "presentations/rex-dev-workflow/",
+      "cover": "assets/rex-dev-workflow.svg",
+      "unit": "章",
+      "notes": "presentations/rex-dev-workflow/notes.html",
+      "added": "2026-12-05T15:01:46Z"
+    },
+    {
+      "id": "audit-process-guide",
+      "title": "稽核流程解說",
+      "subtitle": "一次稽核怎麼完成？",
+      "description": "7 頁動畫圖解：從建立案件、分配項目、逐項審核與補正循環，到整案核准結案，搞懂主管、承辦人與系統各自負責什麼。範例案件為教學示意資料。",
+      "category": "流程說明",
+      "tags": [
+        "圖像動畫",
+        "稽核流程",
+        "狀態流轉",
+        "新手入門"
+      ],
+      "slides": 7,
+      "updated": "2026-12-05",
+      "status": "已完成",
+      "path": "presentations/audit-process-guide/",
+      "cover": "assets/audit-process-guide.svg",
+      "notes": "presentations/audit-process-guide/notes.html",
+      "added": "2026-12-05T02:53:59Z"
     }
   ]
 }

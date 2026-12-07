@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Register or update a finished presentation in the hub catalog."""
 import argparse
-from datetime import date
+from datetime import date, datetime, timezone
 from html import escape
 import json
 from pathlib import Path
@@ -48,9 +48,12 @@ def main():
         if old['id'] == args.id:
             if old.get('source'):
                 entry['source'] = old['source']
+            if old.get('added'):
+                entry['added'] = old['added']
             entries[i] = entry
             break
     else:
+        entry['added'] = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         entries.append(entry)
     temporary = catalog_path.with_suffix('.json.tmp')
     temporary.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

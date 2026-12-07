@@ -11,7 +11,7 @@ and is removed from inbox/. Dropping a file with the same name again updates the
 same presentation (curated entries keep their catalog details). Auto entries whose folder was deleted are removed from the
 catalog. Manually registered presentations are never overwritten.
 """
-from datetime import date
+from datetime import date, datetime, timezone
 import hashlib
 from html import escape, unescape
 import json
@@ -126,6 +126,7 @@ def main():
             html, encoding = decode(source.read_bytes())
             (ROOT / existing['path'] / 'index.html').write_bytes(with_hub_corner(html).encode(encoding if encoding != 'utf-8-sig' else 'utf-8'))
             existing['updated'] = date.today().isoformat()
+            existing['added'] = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             source.unlink()
             print(f'Updated {relative} -> {existing["path"]} (catalog details kept; check slide count and notes)')
             changed = True
@@ -147,7 +148,8 @@ def main():
         entry = {'id': slug, 'title': title, 'subtitle': '', 'description': description,
                  'category': category, 'tags': [], 'updated': date.today().isoformat(),
                  'status': '已完成', 'path': f'presentations/{slug}/', 'cover': f'assets/{slug}.svg',
-                 'auto': True, 'source': relative.as_posix()}
+                 'auto': True, 'source': relative.as_posix(),
+                 'added': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
         if existing:
             entries[entries.index(existing)] = entry
         else:
