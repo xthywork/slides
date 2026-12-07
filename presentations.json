@@ -135,20 +135,6 @@
       "cover": "assets/rex-dev-workflow.svg",
       "unit": "章",
       "notes": "presentations/rex-dev-workflow/notes.html"
-    },
-    {
-      "id": "inbox-selftest",
-      "title": "自動收錄測試",
-      "subtitle": "",
-      "description": "自動收錄流程測試頁，驗證後會刪除。",
-      "category": "未分類",
-      "tags": [],
-      "updated": "2026-12-07",
-      "status": "已完成",
-      "path": "presentations/inbox-selftest/",
-      "cover": "assets/inbox-selftest.svg",
-      "auto": true,
-      "source": "inbox-selftest.html"
     }
   ]
 }
