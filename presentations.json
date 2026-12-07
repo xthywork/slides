@@ -113,20 +113,6 @@
       "cover": "assets/service-harbor-b8d90c.svg",
       "notes": "presentations/service-harbor-b8d90c/notes.html",
       "source": "Service Harbor 入門簡報.html"
-    },
-    {
-      "id": "inbox-b6a6aa",
-      "title": "Inbox 自我測試",
-      "subtitle": "",
-      "description": "這是 inbox 自動收錄的自我測試頁，驗證後會刪除。",
-      "category": "測試分類",
-      "tags": [],
-      "updated": "2026-12-07",
-      "status": "已完成",
-      "path": "presentations/inbox-b6a6aa/",
-      "cover": "assets/inbox-b6a6aa.svg",
-      "auto": true,
-      "source": "測試分類/inbox 自我測試.html"
     }
   ]
 }
