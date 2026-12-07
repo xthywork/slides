@@ -189,6 +189,20 @@
       "cover": "assets/deck-2a684f.svg",
       "auto": true,
       "source": "蝦皮台灣本土店真相.html"
+    },
+    {
+      "id": "rag-llm-wiki-llm-2b516c",
+      "title": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例",
+      "subtitle": "",
+      "description": "先學會查證據，再讓模型記住、撐住整個實驗室的人數，最後落地成中醫辨證診斷。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/rag-llm-wiki-llm-2b516c/",
+      "cover": "assets/rag-llm-wiki-llm-2b516c.svg",
+      "auto": true,
+      "source": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例.html"
     }
   ]
 }
