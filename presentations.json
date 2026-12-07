@@ -139,29 +139,41 @@
     {
       "id": "herdr-279a14",
       "title": "Herdr 入門：基本操作",
-      "subtitle": "",
-      "description": "從打開畫面，到分割、切換、複製、離開，一次學會最常用的幾個操作。",
-      "category": "未分類",
-      "tags": [],
+      "subtitle": "一個畫面，管好每個 AI 助手",
+      "description": "23 頁零基礎教材：認識 Herdr 的工作區、分頁與窗格，學會前綴鍵、分割切換、導覽器跳到卡住的 agent，以及複製模式與離開後重新連回。畫面內容為示意。",
+      "category": "工具介紹",
+      "tags": [
+        "終端機",
+        "AI Agent",
+        "快捷鍵",
+        "新手入門"
+      ],
+      "slides": 23,
       "updated": "2026-12-07",
       "status": "已完成",
       "path": "presentations/herdr-279a14/",
       "cover": "assets/herdr-279a14.svg",
-      "auto": true,
+      "notes": "presentations/herdr-279a14/notes.html",
       "source": "Herdr 入門：基本操作.html"
     },
     {
       "id": "deck-be68d1",
       "title": "網站服務架構入門",
-      "subtitle": "",
-      "description": "讓一個網站從「手動執行」，一步步變成可以長期對外服務的系統。",
-      "category": "未分類",
-      "tags": [],
+      "subtitle": "從 HTTP Server 到 systemd 與 Nginx",
+      "description": "40 頁零基礎教材：用餐廳比喻理解 HTTP、啟動第一個網站，再用 systemd 讓服務自動啟動與記錄 log，最後以 Nginx 反向代理統一入口並加上 HTTPS。",
+      "category": "互動教學",
+      "tags": [
+        "Linux",
+        "Nginx",
+        "systemd",
+        "新手入門"
+      ],
+      "slides": 40,
       "updated": "2026-12-07",
       "status": "已完成",
       "path": "presentations/deck-be68d1/",
       "cover": "assets/deck-be68d1.svg",
-      "auto": true,
+      "notes": "presentations/deck-be68d1/notes.html",
       "source": "網站服務架構入門.html"
     },
     {

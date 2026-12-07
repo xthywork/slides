@@ -46,6 +46,8 @@ def main():
     entries = catalog['presentations']
     for i, old in enumerate(entries):
         if old['id'] == args.id:
+            if old.get('source'):
+                entry['source'] = old['source']
             entries[i] = entry
             break
     else:

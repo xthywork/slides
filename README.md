@@ -52,7 +52,7 @@ systemctl --user status presentation-hub.service
 - 以 `<title>` 為標題、`<meta name="description">` 或第一段文字為簡介，登錄到 `presentations.json` 並產生封面。
 - 從 `inbox/` 移除原檔並重新發布網站。
 
-放在 `inbox/<分類名稱>/` 會歸入該類別，直接放在 `inbox/` 為「未分類」。英文檔名直接當代號；含中文的檔名會產生固定的短代號。同檔名再上傳會更新同一份；刪除 `presentations/<代號>/` 資料夾即可下架。自動收錄的項目在目錄中標記 `"auto": true`，不顯示頁數；手動登錄的簡報不會被覆蓋。
+放在 `inbox/<分類名稱>/` 會歸入該類別，直接放在 `inbox/` 為「未分類」。英文檔名直接當代號；含中文的檔名會產生固定的短代號。同檔名再上傳會更新同一份（已整理成正式收錄的簡報只換頁面內容，保留類別、頁數與講稿）；刪除 `presentations/<代號>/` 資料夾即可下架。自動收錄的項目在目錄中標記 `"auto": true`，不顯示頁數；手動登錄的簡報不會被覆蓋。
 
 Actions 會推送新的提交，本機作業前請先 `git pull`。本機也可執行 `python3 scripts/import_inbox.py` 做同樣的事。
 

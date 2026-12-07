@@ -8,7 +8,7 @@ Drop rules:
 Each file becomes presentations/<slug>/index.html (content kept as-is, plus a
 hidden top-left link back to the hub), gets a catalog entry and an SVG cover,
 and is removed from inbox/. Dropping a file with the same name again updates the
-same presentation. Auto entries whose folder was deleted are removed from the
+same presentation (curated entries keep their catalog details). Auto entries whose folder was deleted are removed from the
 catalog. Manually registered presentations are never overwritten.
 """
 from datetime import date
@@ -121,6 +121,15 @@ def main():
         category = relative.parts[0].strip() if len(relative.parts) > 1 else DEFAULT_CATEGORY
         slug = slug_for(source.stem)
         existing = by_id.get(slug)
+        if existing and not existing.get('auto') and Path(existing.get('source', '')).stem == source.stem:
+            # A curated presentation that came from this file: refresh the page, keep its metadata.
+            html, encoding = decode(source.read_bytes())
+            (ROOT / existing['path'] / 'index.html').write_bytes(with_hub_corner(html).encode(encoding if encoding != 'utf-8-sig' else 'utf-8'))
+            existing['updated'] = date.today().isoformat()
+            source.unlink()
+            print(f'Updated {relative} -> {existing["path"]} (catalog details kept; check slide count and notes)')
+            changed = True
+            continue
         folder_taken = (ROOT / 'presentations' / slug).exists() and not existing
         if (existing and not existing.get('auto')) or folder_taken:
             slug = f'{slug}-{hashlib.sha1(source.stem.encode("utf-8")).hexdigest()[:6]}'
