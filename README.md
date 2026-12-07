@@ -44,6 +44,18 @@ systemctl --user status presentation-hub.service
 
 這會安裝目前 checkout 的服務並在失敗時重啟。若已用 `python3 serve.py` 手動啟動同一個 Port，請先停止該手動程序。使用者未登入時能否開機啟動，依主機的 linger 設定；此程式不改動登入設定。
 
+## 最快的方式：丟進 inbox/ 自動收錄
+
+把做好的單一 HTML 檔上傳到 repository 的 `inbox/`（GitHub 網頁的 Add file → Upload files 也可以），推送到 `main` 後，GitHub Actions（`.github/workflows/import-inbox.yml`）約 1–2 分鐘內會：
+
+- 搬到 `presentations/<代號>/index.html`，內容不變，只加上隱藏的「‹ 簡報室」按鈕（滑鼠移到左上角才出現）。
+- 以 `<title>` 為標題、`<meta name="description">` 或第一段文字為簡介，登錄到 `presentations.json` 並產生封面。
+- 從 `inbox/` 移除原檔並重新發布網站。
+
+放在 `inbox/<分類名稱>/` 會歸入該類別，直接放在 `inbox/` 為「未分類」。英文檔名直接當代號；含中文的檔名會產生固定的短代號。同檔名再上傳會更新同一份；刪除 `presentations/<代號>/` 資料夾即可下架。自動收錄的項目在目錄中標記 `"auto": true`，不顯示頁數；手動登錄的簡報不會被覆蓋。
+
+Actions 會推送新的提交，本機作業前請先 `git pull`。本機也可執行 `python3 scripts/import_inbox.py` 做同樣的事。
+
 ## 新增一份簡報
 
 每份簡報有自己的資料夾與永久 slug，更新現有作品時保留原 slug。

@@ -7,6 +7,7 @@
 - 延續圖像化、新手友善的說明：大型 SVG 插圖、箭頭、播放與分段講解；主圖只留短標籤，細節放到右側。內容需要原始服務介面時，保留可切換的展示方式，虛構資料需標明。
 - 保持簡報本身為單一 HTML，使用原生 CSS／JavaScript；不引入前端框架或非必要依賴。保持清楚的原生文字尺寸，不以 transform 縮小整個嵌入介面。
 - 新增或改動簡報內容時，同步更新同目錄的 `speaker-notes.md`，使用 `scripts/render_notes.py` 產生 notes.html。
+- 使用者也可把 HTML 丟進 `inbox/`，由 GitHub Actions 執行 `scripts/import_inbox.py` 自動收錄（標記 `auto`）；開始工作前先 `git pull` 取得 Actions 的提交。
 - 完成新簡報後使用 `scripts/register_presentation.py` 收錄，核對真實頁數、類別、封面、相對路徑與可直接開啟的頁碼 hash。
 - 新簡報加入返回入口與講稿連結；位於兩層簡報資料夾時，入口使用 `../../`。所有網站內部連結必須相容 GitHub Pages 的 `/presentation-hub/` 前綴。
 - 有切頁進度時，使用 `presentation-hub:progress:<id>` 記錄 `{slide,total,visitedAt}`，localStorage 不可用時仍能正常閱讀。
