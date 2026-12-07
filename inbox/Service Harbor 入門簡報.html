@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service Harbor：用一個網頁管好區網裡的服務</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* THEME：依主題調整這一段（顏色、字型），其餘結構與動畫邏輯不要改。
+   --c1..--c4：每個章節一個代表色（中等飽和度，當重點色用）；--cN-bg：同色極淺底。
+   章節大標頁的色塊用 --cf（同色系、偏深偏灰，不要用鮮豔色）。
+   字型：標題/英數一套 + 中文 Noto Sans TC + 程式碼 JetBrains Mono。預設淺色主題。 */
+:root{color-scheme:light;--bg:#e3ecf1;--paper:#fff;--ink:#0e1c2b;--muted:#566779;--line:#d9e3ea;--zone:#f2f6f8;
+--c1:#1c5f9f;--c1-bg:#e5eff8;--c2:#0b867b;--c2-bg:#e0f3f0;--c3:#d0612a;--c3-bg:#fdeee5;--c4:#a97a0c;--c4-bg:#fbf2d9;--c5:#5c56b0;--c5-bg:#edecf8;--red:#d23a3a;--red-bg:#fce9e8;--gray:#3a4a5a;--gray-bg:#e9eef2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Outfit","Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+code,pre,.mono{font-family:"JetBrains Mono","Noto Sans TC",ui-monospace,monospace}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.slide .a{opacity:1!important}}
+</style>
+<style>
+#progress{position:fixed;left:0;top:0;height:4px;background:var(--c,var(--c1));transition:width .45s,background .45s;z-index:5}
+#stage{position:fixed;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;background:var(--paper);overflow:hidden;box-shadow:0 1px 2px rgba(13,18,34,.06),0 12px 40px rgba(13,18,34,.10);border-radius:6px}
+.slide{position:absolute;inset:0;padding:52px 72px 70px;opacity:0;visibility:hidden;transform:translateX(28px);transition:opacity .45s ease,transform .45s ease,visibility 0s .45s}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .45s ease}
+.slide.back{transform:translateX(-28px)}
+[data-layer=intro],[data-layer=ch1]{--c:var(--c1);--cb:var(--c1-bg);--cf:#25394d}
+[data-layer=ch2]{--c:var(--c2);--cb:var(--c2-bg);--cf:#1f4541}
+[data-layer=ch3]{--c:var(--c3);--cb:var(--c3-bg);--cf:#57382c}
+[data-layer=ch4]{--c:var(--c4);--cb:var(--c4-bg);--cf:#45432c}
+[data-layer=ch5]{--c:var(--c5);--cb:var(--c5-bg);--cf:#34334f}
+[data-layer=end]{--c:var(--gray);--cb:var(--gray-bg);--cf:#2c3742}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--c);background:var(--cb);padding:6px 14px;border-radius:999px}
+.tag svg{font-size:17px}
+h1,h2,h3,h4{font-weight:700;letter-spacing:-.015em;line-height:1.12;margin:0;text-wrap:balance}
+h2{font-size:42px;margin-top:14px}
+.lead{font-size:19px;color:var(--muted);margin:10px 0 0;max-width:900px}
+.foot{position:absolute;left:72px;right:72px;bottom:24px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.pn{font:600 15px "Outfit",sans-serif;color:var(--ink);letter-spacing:.02em}
+.pn b{color:var(--c)}
+/* animation */
+.slide .a{opacity:0}
+.slide.play .a{animation:rise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s)}
+.slide.play .a.pop{animation-name:pop;animation-duration:.6s}
+.slide.play .a.fade{animation-name:fade}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--k,var(--c)) 40%,transparent)}50%{box-shadow:0 0 0 10px transparent}}
+/* layout helpers */
+.body{position:absolute;left:72px;right:72px;top:196px;bottom:78px}
+.body.hi{top:168px}
+.cols{display:grid;gap:28px;height:100%;align-items:start}
+.vs{display:grid;gap:14px;align-content:start}
+.card{background:var(--zone);border-radius:16px;padding:16px 20px}
+.card.w{background:#fff;border:1.5px solid var(--line)}
+.card h4{font-size:19px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.card p{margin:0;font-size:16px;color:var(--muted);line-height:1.5}
+.ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font-size:22px;background:var(--kb,var(--cb));color:var(--k,var(--c));flex:none}
+.ic.lg{width:56px;height:56px;border-radius:14px;font-size:28px}
+.k1{--k:var(--c1);--kb:var(--c1-bg)}.k2{--k:var(--c2);--kb:var(--c2-bg)}.k3{--k:var(--c3);--kb:var(--c3-bg)}.k4{--k:var(--c4);--kb:var(--c4-bg)}.k5{--k:var(--c5);--kb:var(--c5-bg)}.kr{--k:var(--red);--kb:var(--red-bg)}.kg{--k:var(--gray);--kb:var(--gray-bg)}.ky{--k:#9a7400;--kb:#fff5c2}
+.small{font-size:14px;color:var(--muted);line-height:1.5}
+.muted{color:var(--muted)}
+.hl{color:var(--c);font-weight:700}
+:not(pre)>code{font-size:.9em;background:var(--zone);border:1px solid var(--line);padding:1px 6px;border-radius:6px;color:var(--ink);white-space:nowrap}
+.tbl{width:100%;border-collapse:collapse;font-size:16px}
+.tbl th{text-align:left;font-size:13.5px;color:var(--muted);font-weight:600;padding:6px 12px;border-bottom:2px solid var(--line)}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+.tbl td:first-child{white-space:nowrap;font-weight:600}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:12px;background:var(--cb);font-size:16px;line-height:1.5}
+.note>svg{color:var(--c);font-size:20px;margin-top:2px}
+.note.warn{background:var(--c4-bg)}.note.warn>svg{color:var(--c4)}
+.note.bad{background:var(--red-bg)}.note.bad>svg{color:var(--red)}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;font:700 15px "Outfit",sans-serif;flex:none}
+.big{font:700 22px/1.3 "Outfit","Noto Sans TC",sans-serif}
+/* code */
+.code{border-radius:14px;background:#0f1630;color:#e6ebff;overflow:hidden}
+.code header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 16px;font-size:13px;color:#aab4d6;background:#151e3d}
+.code header span{display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.code.term header span::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff6b6b;box-shadow:12px 0 0 #f2b324,24px 0 0 #2bb673;margin-right:28px;flex:none}
+.code pre{margin:0;padding:12px 16px;font-size:15px;line-height:1.6;overflow-x:auto;white-space:pre}
+.code.sm pre{font-size:13.5px;line-height:1.55}
+.code.xs pre{font-size:12.5px;line-height:1.5;padding:10px 14px}
+.cp{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:#aab4d6;font:600 12px "Noto Sans TC",sans-serif;padding:6px 8px;border-radius:8px;cursor:pointer;flex:none}
+.cp:hover{background:rgba(255,255,255,.1);color:#fff}
+.cp:focus-visible{outline:2px solid #8fb0ff}
+.cp svg{font-size:15px}
+.cp .t,.cp .c2{display:none}
+.cp.ok{color:#7ee2b0}.cp.ok .t{display:inline}.cp.ok .c1{display:none}.cp.ok .c2{display:block}
+.cp1{display:inline-grid;place-items:center;width:22px;height:20px;margin-left:10px;padding:0;border:0;border-radius:6px;background:rgba(255,255,255,.08);color:#8f9bc4;cursor:pointer;vertical-align:-4px;font-size:13px}
+.cp1:hover{background:rgba(255,255,255,.2);color:#fff}
+.cp1:focus-visible{outline:2px solid #8fb0ff}
+.cp1 .c2{display:none}.cp1.ok{color:#7ee2b0;background:rgba(126,226,176,.15)}.cp1.ok .c1{display:none}.cp1.ok .c2{display:block}
+.cp1.inl{margin-left:4px;background:var(--zone);color:var(--muted);border:1px solid var(--line);vertical-align:-3px}
+.cp1.inl:hover{background:var(--cb);color:var(--c)}.cp1.inl.ok{color:var(--c2);background:var(--c2-bg)}
+.ph{color:#ffd27a;background:rgba(255,210,122,.14);border-bottom:1.5px dashed #ffd27a;border-radius:3px;padding:0 2px}
+.pn .sd{display:inline-flex;gap:5px;margin-right:12px;vertical-align:2px}
+.pn .sd i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .3s,transform .3s}
+.pn .sd i.on{background:var(--c);transform:scale(1.25)}
+.cm{color:#7f8bb3}.hm{color:#8fb0ff;font-weight:600}.hp{color:#ffd27a}.hv{color:#9aa6cc}.hh{color:#c7a6ff}.hs{color:#7ee2b0;font-weight:600}.hb{color:#ffb3b8}.hk{color:#8fd3ff}.pr{color:#7ee2b0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 16px 12px;font-size:12.5px;color:#c4cce8;border-top:1px solid rgba(255,255,255,.08)}
+.legend i{font-style:normal;font-weight:700}
+/* drawings */
+.win{position:absolute;background:#fff;border:2px solid var(--ink);border-radius:12px;overflow:hidden;box-shadow:0 6px 0 rgba(13,18,34,.08)}
+.win i{display:block;height:20px;border-bottom:2px solid var(--ink);background:var(--zone);position:relative}
+.win i::before{content:"";position:absolute;left:9px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:10px 0 0 #f2b324,20px 0 0 #2bb673}
+.win .ln{height:7px;border-radius:4px;background:var(--line);margin:10px 12px 0}
+.srv{position:absolute;display:grid;gap:8px}
+.srv span{display:block;height:38px;border:2px solid var(--ink);border-radius:8px;background:#fff;position:relative;box-shadow:0 4px 0 rgba(13,18,34,.08)}
+.srv span::before{content:"";position:absolute;left:12px;top:13px;width:8px;height:8px;border-radius:50%;background:#2bb673;animation:blink 1.6s infinite}
+.srv span:nth-child(2)::before{animation-delay:.5s}.srv span:nth-child(3)::before{animation-delay:1s}
+.srv span::after{content:"";position:absolute;left:30px;right:12px;top:15px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--line) 0 10px,transparent 10px 14px)}
+.wire{position:absolute;height:0;border-top:2.5px dashed #b7c0d6}
+.pkt{position:absolute;width:14px;height:14px;border-radius:50%;opacity:0}
+.cap{position:absolute;font-size:14px;font-weight:600;text-align:center;color:var(--ink)}
+/* flow diagrams */
+.fl{display:flex;align-items:center}
+.nd{display:grid;justify-items:center;gap:6px;text-align:center;flex:none}
+.nd .bx{width:78px;height:78px;border-radius:20px;display:grid;place-items:center;font-size:36px;background:var(--kb,var(--cb));color:var(--k,var(--c))}
+.nd .bx.sq{width:64px;height:64px;font-size:30px;border-radius:16px}
+.nd b{font-size:15px;line-height:1.25}
+.nd small{font-size:12.5px;color:var(--muted);line-height:1.3}
+.ar{flex:1;min-width:40px;position:relative;height:2.5px;background:#c3cadb;margin:0 10px 24px;align-self:center}
+.ar::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid #c3cadb;border-right:0}
+.ar.rev::after{right:auto;left:-2px;border-left:0;border-right:9px solid #c3cadb}
+.ar.dash{background:repeating-linear-gradient(90deg,#c3cadb 0 8px,transparent 8px 13px)}
+.ar>b{position:absolute;bottom:9px;left:-20px;right:-20px;text-align:center;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.ar>b.dn{bottom:auto;top:10px}
+.ar>i{position:absolute;top:-5px;left:0;width:12px;height:12px;border-radius:50%;background:var(--dot,var(--c));opacity:0}
+.slide.play .ar>i{animation:run var(--dur,2.4s) ease-in-out infinite var(--dd,1s)}
+.slide.play .ar.rev>i{animation-name:runb}
+@keyframes run{0%{left:0;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:calc(100% - 12px);opacity:0}}
+@keyframes runb{0%{left:calc(100% - 12px);opacity:0}12%{opacity:1}88%{opacity:1}100%{left:0;opacity:0}}
+.av{width:2.5px;min-height:28px;background:#c3cadb;position:relative;margin:4px auto}
+.av::after{content:"";position:absolute;bottom:-2px;left:-5px;border:6px solid transparent;border-top:9px solid #c3cadb;border-bottom:0}
+/* section pages */
+.sec .field{position:absolute;left:0;top:0;bottom:0;width:600px;background:var(--cf);color:#fff;padding:64px 72px}
+.sec .field small{font-size:22px;font-weight:600;opacity:.75}
+.sec .field h1{font-size:76px;margin-top:6px;color:#fff}
+.sec .field p{font-size:22px;margin:12px 0 0;opacity:.88}
+.sec .art{position:absolute;left:72px;top:372px;width:460px;height:240px}
+.sec .right{position:absolute;left:672px;right:72px;top:64px}
+.sec h2{font-size:40px;margin-top:0}
+.learn{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:12px}
+.learn li{display:flex;gap:14px;align-items:center;font-size:19px;padding:12px 16px;border-radius:12px;background:var(--zone)}
+.learn li span{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:21px;background:var(--cb);color:var(--c);flex:none}
+.track{position:absolute;left:672px;right:72px;bottom:72px;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.track div{font-size:12.5px;white-space:nowrap;font-weight:600;color:var(--muted)}
+.track div::before{content:"";display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:8px}
+.track .done::before{background:color-mix(in srgb,var(--c) 35%,#fff)}
+.track .on{color:var(--c)}.track .on::before{background:var(--c)}
+.sec .foot span:first-child{color:rgba(255,255,255,.7)}
+.sec .w2{border-color:#fff!important;background:rgba(255,255,255,.08)!important;box-shadow:none!important}
+.sec .lbl{position:absolute;font-size:15px;font-weight:600;color:#fff;opacity:.9}
+</style>
+<style>
+/* ===== 共用版型（本簡報新增）：tb- 左清單右圖、ap- 介面示意 ===== */
+.tb-w{display:grid;grid-template-columns:300px minmax(0,1fr);gap:26px;height:100%}
+.tb-tabs{display:grid;gap:9px;align-content:start}
+.tb-tabs button{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:600 16px "Outfit","Noto Sans TC",sans-serif;color:var(--muted);text-align:left;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
+.tb-tabs .ic{width:36px;height:36px;font-size:18px;background:var(--zone);color:var(--muted)}
+[data-step="0"] .tb-tabs [data-go="0"],[data-step="1"] .tb-tabs [data-go="1"],[data-step="2"] .tb-tabs [data-go="2"],[data-step="3"] .tb-tabs [data-go="3"],[data-step="4"] .tb-tabs [data-go="4"]{background:var(--cb);border-color:var(--c);color:var(--ink)}
+[data-step="0"] .tb-tabs [data-go="0"] .ic,[data-step="1"] .tb-tabs [data-go="1"] .ic,[data-step="2"] .tb-tabs [data-go="2"] .ic,[data-step="3"] .tb-tabs [data-go="3"] .ic,[data-step="4"] .tb-tabs [data-go="4"] .ic{background:var(--c);color:#fff}
+.tb-pw{position:relative;border-radius:20px;background:var(--zone);overflow:hidden}
+.tb-p{position:absolute;inset:0;display:none;padding:20px 26px}
+[data-step="0"] .tb-p0,[data-step="1"] .tb-p1,[data-step="2"] .tb-p2,[data-step="3"] .tb-p3,[data-step="4"] .tb-p4{display:block;animation:fade .45s both}
+.tb-p h3{font-size:23px}
+.tb-p>p{margin:4px 0 0;font-size:15.5px;color:var(--muted)}
+.tb-st{position:absolute;left:26px;right:26px;top:104px;bottom:20px}
+.ap{border:2px solid var(--ink);border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 6px 0 rgba(14,28,43,.07)}
+.ap>.tp{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-bottom:2px solid var(--ink);background:var(--zone);font:600 12.5px "Outfit",sans-serif}
+.ap>.tp::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:10px 0 0 #f2b324,20px 0 0 #2bb673;margin-right:26px}
+.ap>.tp span{padding:3px 9px;border-radius:7px;color:var(--muted)}
+.ap>.tp span.on{background:var(--c1);color:#fff}
+.ap>.bd{padding:12px 14px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2aa775;flex:none}
+.dot.st{background:#9aa6b2}.dot.fl{background:var(--red)}.dot.yw{background:#e0a400}
+.chip{display:inline-flex;align-items:center;gap:6px;font:600 12.5px "Outfit","Noto Sans TC",sans-serif;padding:3px 10px;border-radius:999px;background:var(--zone);border:1.5px solid var(--line);white-space:nowrap}
+.code.wrap pre{white-space:pre-wrap;word-break:break-all}
+.nxq{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 16px;border-radius:12px;border:1.5px dashed var(--c);color:var(--ink);font-size:16px;font-weight:600}
+.nxq svg{color:var(--c);font-size:20px}
+</style>
+</head>
+<body>
+<script id="deck-config" type="application/json">{"title":"Service Harbor 入門：用一個網頁管好區網裡的服務","chapters":{"intro":"課程開始","ch1":"第一章 · 為什麼需要中控台","ch2":"第二章 · 安裝與第一次登入","ch3":"第三章 · 日常使用","ch4":"第四章 · 管理遠端主機","ch5":"第五章 · 維運","end":"收尾"}}</script>
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-browser" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 9h20M5.5 6.5h.01M8 6.5h.01"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 14h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM7 6.5h.01M7 17.5h.01"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></symbol>
+<symbol id="i-pot" viewBox="0 0 24 24"><path d="M3 11h18M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6M12 4v4M8 5v3M16 5v3"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.3A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+<symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24"><path d="M3 21h18M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M14.5 12h.01"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM8 12.5l3 3 5-6"/></symbol>
+<symbol id="i-searchx" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3M8.5 8.5l5 5M13.5 8.5l-5 5"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2-1-4-2-5-1 4-4 6-4 11 0 4.3 3 7 7 7z"/></symbol>
+<symbol id="i-unplug" viewBox="0 0 24 24"><path d="M9 2v4M15 2v4M6 6h12v4a6 6 0 0 1-12 0zM12 16v6M3 3l18 18"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4zM14 5v14"/></symbol>
+<symbol id="i-plate" viewBox="0 0 24 24"><path d="M2 18h20M4 15h16M5 15a7 7 0 0 1 14 0M12 6v2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L20 7"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M8 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2h11v2a3 3 0 0 0 3 3M8 3a3 3 0 0 0-3 3v10M11 8h5M11 12h5"/></symbol>
+<symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M2 21h20M9 21v-7h6v7"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM10 10h4v4h-4zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+<symbol id="i-term" viewBox="0 0 24 24"><path d="M4 17l6-5-6-5M12 19h8"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 16a3 3 0 0 1 6 0M14 9h4M14 13h4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.8-1.2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19z"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"/></symbol>
+<symbol id="i-disk" viewBox="0 0 24 24"><path d="M22 12H2M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6zM6 16h.01M10 16h.01"/></symbol>
+<symbol id="i-ram" viewBox="0 0 24 24"><path d="M2 7h20v10H2zM6 17v3M10 17v3M14 17v3M18 17v3M6 10v4M10 10v4M14 10v4M18 10v4"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><path d="M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M3 21v-5h5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><path d="M6 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 16h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-anchor" viewBox="0 0 24 24"><path d="M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 8v14M5 12H2a10 10 0 0 0 20 0h-3M8 12h8"/></symbol>
+<symbol id="i-ship" viewBox="0 0 24 24"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M19.4 18 21 12H3l1.6 6M12 12V3M12 3l6 6M12 4H8v8"/></symbol>
+<symbol id="i-lighthouse" viewBox="0 0 24 24"><path d="M9 22l1.5-14h3L15 22M7 22h10M10 8h4V5l-2-2-2 2zM4 6l4 1M20 6l-4 1M11 14h2"/></symbol>
+<symbol id="i-captain" viewBox="0 0 24 24"><path d="M5 9h14l-2-4H7zM6 9c0 4 2.7 7 6 7s6-3 6-7M4 21a8 8 0 0 1 16 0M12 6.5h.01"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><path d="M3 4h18v12H3zM8 20h8M12 16v4M6 12l3-3 3 2 5-5"/></symbol>
+<symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M12 11v4a6 6 0 0 1-1 3.5M8.5 5.5A6 6 0 0 1 18 10v3M6 9.5V13a10 10 0 0 0 .6 3.5M15 13v1a9 9 0 0 1-.8 4M9 11a3 3 0 0 1 6 0v1M17.8 17.5c.1-.5.2-1 .2-1.5"/></symbol>
+</svg>
+<div id="progress"></div>
+<div id="stage">
+
+<!-- ===================== 封面 ===================== -->
+<style>
+.cv h1{font-size:54px;margin-top:16px;line-height:1.1}
+.cv h1 small{display:block;font-size:30px;color:var(--muted);font-weight:600;margin-top:10px}
+.cv .lead{max-width:500px;font-size:18px}
+.cv-stairs{position:absolute;left:72px;top:340px;width:520px;display:grid;gap:8px}
+.cv-st{display:flex;align-items:center;gap:12px;padding:7px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.cv-st:nth-child(2){margin-left:18px}.cv-st:nth-child(3){margin-left:36px}.cv-st:nth-child(4){margin-left:54px}.cv-st:nth-child(5){margin-left:72px}
+.cv-st .ic{width:34px;height:34px;font-size:18px;border-radius:9px}
+.cv-st b{font-size:16.5px;white-space:nowrap}
+.cv-st small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-st em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--k);border:1.5px solid currentColor;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.cv-pic{position:absolute;left:640px;top:72px;width:568px;height:578px;background:linear-gradient(180deg,var(--zone) 0 72%,#e1eef4 72% 100%);border-radius:22px;overflow:hidden}
+.cv-pic>svg{position:absolute;inset:0}
+.cv-wv{position:absolute;left:0;right:0;bottom:0;height:162px;background:repeating-linear-gradient(170deg,transparent 0 18px,rgba(28,95,159,.05) 18px 20px)}
+.cv-br{left:174px;top:28px;width:220px;height:92px}
+.cv-br .u{font:600 12px "JetBrains Mono",monospace;color:var(--c1);margin:9px 12px 0}
+.cv-br .t{font-size:13px;color:var(--muted);margin:2px 12px 0}
+.cv-tw{position:absolute;left:154px;top:186px;width:260px;height:96px;border-radius:18px;background:var(--c1);color:#fff;display:flex;align-items:center;gap:14px;padding:0 20px;box-shadow:0 8px 0 rgba(14,28,43,.1)}
+.cv-tw svg{font-size:40px}
+.cv-tw b{display:block;font:700 21px "Outfit",sans-serif}
+.cv-tw small{display:block;font:500 12.5px "JetBrains Mono",monospace;opacity:.85}
+.cv-gp{position:absolute;top:360px;width:246px;border-radius:16px;background:#fff;border:1.5px solid var(--line);padding:12px 14px;box-shadow:0 6px 0 rgba(14,28,43,.05)}
+.cv-gp h5{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+.cv-gp h5 svg{color:var(--c2);font-size:17px}
+.cv-gp h5 small{margin-left:auto;font:500 11.5px "JetBrains Mono",monospace;color:var(--muted)}
+.cv-sv{display:flex;align-items:center;gap:8px;font:500 12.5px "JetBrains Mono",monospace;padding:6px 8px;border-radius:8px;background:var(--zone);margin-top:6px}
+.cv-sv i{width:9px;height:9px;border-radius:50%;background:#2aa775;flex:none}
+.cv-sv i.st{background:#9aa6b2}.cv-sv i.fl{background:var(--red);animation:blink 1.4s infinite}
+.cv-sv svg{color:var(--c2);margin-left:auto}
+.cv-lb{position:absolute;font:600 12.5px "Outfit","Noto Sans TC",sans-serif;padding:2px 9px;border-radius:999px;background:#fff;border:1.5px solid currentColor}
+</style>
+<section class="slide cv" data-layer="intro" data-title="封面">
+  <span class="tag a" style="--d:.05s"><svg class="i"><use href="#i-anchor"/></svg>零基礎入門教材</span>
+  <h1 class="a" style="--d:.15s">Service Harbor 入門<small>用一個網頁管好區網裡的服務</small></h1>
+  <p class="lead a" style="--d:.3s">從「服務是什麼」開始，一路做到在瀏覽器裡看狀態、啟停服務、追日誌，連遠端主機一起管。</p>
+  <div class="cv-stairs stg" data-d=".5" data-s=".12">
+    <div class="cv-st k1"><span class="ic"><svg class="i"><use href="#i-lighthouse"/></svg></span><b>為什麼需要中控台</b><small>服務、systemd、Port</small><em>觀念</em></div>
+    <div class="cv-st k2"><span class="ic"><svg class="i"><use href="#i-download"/></svg></span><b>安裝與第一次登入</b><small>setup.sh 四個問題</small><em>動手</em></div>
+    <div class="cv-st k3"><span class="ic"><svg class="i"><use href="#i-dash"/></svg></span><b>日常使用</b><small>五個頁面</small><em>操作</em></div>
+    <div class="cv-st k4"><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><b>管理遠端主機</b><small>SSH 金鑰與指紋</small><em>進階</em></div>
+    <div class="cv-st k5"><span class="ic"><svg class="i"><use href="#i-archive"/></svg></span><b>維運</b><small>更新、備份、移除</small><em>長期</em></div>
+  </div>
+  <div class="cv-pic a fade" style="--d:.4s">
+    <div class="cv-wv"></div>
+    <svg viewBox="0 0 568 578" width="568" height="578">
+      <g fill="none" stroke-width="2.5">
+        <path id="cv-p1" d="M284 120 L284 186" stroke="#b9c6d2"/>
+        <path id="cv-p2" d="M220 282 C 220 322, 147 322, 147 360" stroke="#b9c6d2"/>
+        <path id="cv-p3" d="M348 282 C 348 322, 421 322, 421 360" stroke="#b9c6d2" stroke-dasharray="7 6"/>
+      </g>
+      <circle r="6" style="fill:var(--c1)"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#cv-p1"/></animateMotion></circle>
+      <circle r="6" style="fill:var(--c2)"><animateMotion dur="2s" begin=".6s" repeatCount="indefinite"><mpath href="#cv-p2"/></animateMotion></circle>
+      <circle r="6" style="fill:var(--c4)"><animateMotion dur="2s" begin="1.2s" repeatCount="indefinite"><mpath href="#cv-p3"/></animateMotion></circle>
+    </svg>
+    <div class="win cv-br"><i></i><p class="u">http://192.168.1.10:8765</p><p class="t">你的瀏覽器</p></div>
+    <span class="cv-lb" style="left:296px;top:142px;color:var(--c1)">HTTP</span>
+    <div class="cv-tw"><svg class="i"><use href="#i-lighthouse"/></svg><div><b>Service Harbor</b><small>Dashboard 主機 192.168.1.10</small></div></div>
+    <span class="cv-lb" style="left:130px;top:306px;color:var(--c2)">本機指令</span>
+    <span class="cv-lb" style="left:396px;top:306px;color:var(--c4)">SSH</span>
+    <div class="cv-gp" style="left:24px">
+      <h5><svg class="i"><use href="#i-server"/></svg>同一台主機<small>.10</small></h5>
+      <div class="cv-sv"><i></i>example-web</div>
+      <div class="cv-sv"><i></i>example-api</div>
+      <div class="cv-sv"><i class="st"></i>example-worker</div>
+    </div>
+    <div class="cv-gp" style="left:298px">
+      <h5><svg class="i" style="color:var(--c4)"><use href="#i-server"/></svg>遠端主機<small>.20</small></h5>
+      <div class="cv-sv"><i></i>example-db</div>
+      <div class="cv-sv"><i class="fl"></i>example-bot</div>
+      <div class="cv-sv"><i></i>example-backup</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 第一章 大標 ===================== -->
+<style>
+.s1-learn{gap:8px!important;margin-top:24px!important}
+.s1-learn li{padding:8px 14px!important;font-size:17px!important}
+.s1-learn li span{width:34px!important;height:34px!important;font-size:18px!important}
+</style>
+<section class="slide sec" data-layer="ch1" data-title="第一章：為什麼需要中控台">
+  <div class="field">
+    <small class="a" style="--d:.05s">第一章</small>
+    <h1 class="a" style="--d:.15s">為什麼<br>需要中控台</h1>
+    <p class="a" style="--d:.25s">先弄懂服務、systemd、Port、日誌</p>
+    <div class="art a fade" style="--d:.5s">
+      <svg viewBox="0 0 460 240" width="460" height="240" style="overflow:visible">
+        <g fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5" stroke-dasharray="7 6">
+          <path id="s1-a" d="M230 92 C 230 140, 80 130, 80 172"/>
+          <path id="s1-b" d="M230 92 L230 172"/>
+          <path id="s1-c" d="M230 92 C 230 140, 380 130, 380 172"/>
+        </g>
+        <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round">
+          <path d="M214 92 L220 30 H240 L246 92 Z"/><path d="M216 30 H244 L230 12 Z"/>
+          <rect x="30" y="172" width="100" height="44" rx="10"/><rect x="180" y="172" width="100" height="44" rx="10"/><rect x="330" y="172" width="100" height="44" rx="10"/>
+        </g>
+        <g fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2" stroke-linecap="round"><path d="M196 20 l-14 -6M264 20 l14 -6M196 34 h-16M264 34 h16"/></g>
+        <circle cx="48" cy="194" r="5" fill="#6fe0a8"/><circle cx="198" cy="194" r="5" fill="#6fe0a8"/>
+        <circle cx="348" cy="194" r="5" fill="#ff7a7a"><animate attributeName="opacity" values="1;.2;1" dur="1.4s" repeatCount="indefinite"/></circle>
+        <g stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linecap="round"><path d="M62 194h50M212 194h50M362 194h50"/></g>
+        <circle r="6" fill="#fff"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#s1-a"/></animateMotion></circle>
+        <circle r="6" fill="#fff"><animateMotion dur="2.2s" begin=".7s" repeatCount="indefinite"><mpath href="#s1-b"/></animateMotion></circle>
+        <circle r="6" fill="#fff"><animateMotion dur="2.2s" begin="1.4s" repeatCount="indefinite"><mpath href="#s1-c"/></animateMotion></circle>
+      </svg>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">三台主機、十個服務，<br>你怎麼知道是誰掛了？</h2>
+    <ul class="learn s1-learn stg" data-d=".5" data-s=".08">
+      <li><span><svg class="i"><use href="#i-alert"/></svg></span>痛點：一台一台登入去查</li>
+      <li><span><svg class="i"><use href="#i-lighthouse"/></svg></span>Service Harbor 能做的四件事</li>
+      <li><span><svg class="i"><use href="#i-captain"/></svg></span>服務、systemd、unit 是什麼</li>
+      <li><span><svg class="i"><use href="#i-users"/></svg></span>user scope 和 system scope</li>
+      <li><span><svg class="i"><use href="#i-door"/></svg></span>Port 與 TCP 敲門</li>
+      <li><span><svg class="i"><use href="#i-log"/></svg></span>journal 日誌</li>
+      <li><span><svg class="i"><use href="#i-layers"/></svg></span>網站背後的架構</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="on">為什麼</div><div>安裝</div><div>日常使用</div><div>遠端主機</div><div>維運</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 1.1 痛點 ===================== -->
+<style>
+.pa-w{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);height:100%;align-items:stretch}
+.pa-col{border-radius:20px;padding:18px 20px;position:relative}
+.pa-old{background:var(--zone)}
+.pa-new{background:var(--c1-bg);display:none}
+.on1 .pa-new{display:block;animation:rise .55s both}
+.pa-col h3{font-size:21px;display:flex;align-items:center;gap:10px}
+.pa-col h3 .ic{width:36px;height:36px;font-size:19px}
+.pa-terms{position:relative;height:286px;margin-top:14px}
+.pa-terms .code{position:absolute;width:88%;box-shadow:0 8px 18px rgba(14,28,43,.18)}
+.pa-terms .code:nth-child(2){left:6%;top:98px}.pa-terms .code:nth-child(3){left:12%;top:196px}
+.pa-ft{display:flex;gap:10px;margin-top:10px}
+.pa-ft span{display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:600;color:var(--red);background:var(--red-bg);padding:5px 11px;border-radius:999px}
+.pa-mid{display:grid;place-items:center;color:var(--muted);font-size:30px;opacity:0}
+.on1 .pa-mid{opacity:1;transition:opacity .4s}
+.pa-br{position:relative;margin-top:14px;height:286px;border:2px solid var(--ink);border-radius:12px;background:#fff;overflow:hidden}
+.pa-br>i{display:block;height:22px;border-bottom:2px solid var(--ink);background:var(--zone);position:relative}
+.pa-br>i::before{content:"";position:absolute;left:9px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:10px 0 0 #f2b324,20px 0 0 #2bb673}
+.pa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.pa-t{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font:500 12px "JetBrains Mono",monospace;display:grid;gap:3px}
+.pa-t i{display:flex;align-items:center;gap:6px;font:600 11.5px "Outfit",sans-serif;font-style:normal;color:#1f8a5c}
+.pa-t i::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pa-t.st i{color:#7d8a96}.pa-t.fl{border-color:var(--red);background:var(--red-bg)}.pa-t.fl i{color:var(--red)}
+.on1 .pa-t.fl{animation:pa-glow 1.4s ease-in-out 1s 1 both}
+@keyframes pa-glow{0%,100%{box-shadow:0 0 0 0 rgba(210,58,58,0)}40%{box-shadow:0 0 0 8px rgba(210,58,58,.25)}}
+.pa-ok span{color:var(--c2);background:var(--c2-bg)}
+</style>
+<section class="slide" data-layer="ch1" data-title="痛點：一台一台登入去查" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-alert"/></svg>第一章 · 痛點</span>
+  <h2 class="a" style="--d:.1s">以前：想知道誰掛了，得一台一台登入去查</h2>
+  <div class="body" style="top:176px">
+    <div class="pa-w">
+      <div class="pa-col pa-old a" style="--d:.25s">
+        <h3><span class="ic kg"><svg class="i"><use href="#i-term"/></svg></span>開好幾個終端機，逐台巡</h3>
+        <div class="pa-terms stg" data-d=".5" data-s=".35">
+          <div class="code out xs" data-t="終端機 1"><pre><span class="pr">$</span> ssh dashboard@192.168.1.10
+<span class="pr">$</span> systemctl --user status example-web
+<span class="hs">● active (running)</span></pre></div>
+          <div class="code out xs" data-t="終端機 2"><pre><span class="pr">$</span> ssh dashboard@192.168.1.20
+<span class="pr">$</span> systemctl status example-bot
+<span class="hb">× failed</span></pre></div>
+          <div class="code out xs" data-t="終端機 3"><pre><span class="pr">$</span> ssh dashboard@192.168.1.30
+<span class="cm"># 還有第 3、4、5 台…</span></pre></div>
+        </div>
+        <div class="pa-ft stg" data-d="1.6" data-s=".15"><span><svg class="i"><use href="#i-clock"/></svg>每巡一輪好幾分鐘</span><span><svg class="i"><use href="#i-book"/></svg>指令要背</span></div>
+      </div>
+      <div class="pa-mid"><svg class="i"><use href="#i-arrow"/></svg></div>
+      <div class="pa-col pa-new">
+        <h3><span class="ic k1"><svg class="i"><use href="#i-browser"/></svg></span>打開一個網頁，一眼看完</h3>
+        <div class="pa-br"><i></i>
+          <div class="pa-grid">
+            <div class="pa-t">example-web<i>Running</i></div>
+            <div class="pa-t">example-api<i>Running</i></div>
+            <div class="pa-t st">example-worker<i>Stopped</i></div>
+            <div class="pa-t">example-db<i>Running</i></div>
+            <div class="pa-t fl">example-bot<i>Failed</i></div>
+            <div class="pa-t">example-backup<i>Running</i></div>
+          </div>
+        </div>
+        <div class="pa-ft pa-ok"><span><svg class="i"><use href="#i-eye"/></svg>紅色那張就是答案</span><span><svg class="i"><use href="#i-power"/></svg>當場就能重啟</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1.2 能做的四件事 ===================== -->
+<style>
+.oc-w{display:grid;grid-template-columns:300px minmax(0,1fr);gap:26px;height:100%}
+.oc-tabs{display:grid;gap:10px;align-content:start}
+.oc-tabs button{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:600 16.5px "Outfit","Noto Sans TC",sans-serif;color:var(--muted);text-align:left;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
+.oc-tabs .ic{width:38px;height:38px;font-size:19px;background:var(--zone);color:var(--muted)}
+[data-step="0"] .oc-tabs [data-go="0"],[data-step="1"] .oc-tabs [data-go="1"],[data-step="2"] .oc-tabs [data-go="2"],[data-step="3"] .oc-tabs [data-go="3"]{background:var(--cb);border-color:var(--c);color:var(--ink)}
+[data-step="0"] .oc-tabs [data-go="0"] .ic,[data-step="1"] .oc-tabs [data-go="1"] .ic,[data-step="2"] .oc-tabs [data-go="2"] .ic,[data-step="3"] .oc-tabs [data-go="3"] .ic{background:var(--c);color:#fff}
+.oc-pw{position:relative;border-radius:20px;background:var(--zone);overflow:hidden}
+.oc-p{position:absolute;inset:0;display:none;padding:20px 26px}
+[data-step="0"] .oc-p0,[data-step="1"] .oc-p1,[data-step="2"] .oc-p2,[data-step="3"] .oc-p3{display:block;animation:fade .45s both}
+.oc-p h3{font-size:23px}
+.oc-p>p{margin:4px 0 0;font-size:15.5px;color:var(--muted)}
+.oc-stage{position:absolute;left:26px;right:26px;top:100px;bottom:20px;display:grid;place-items:center}
+/* p0 lights */
+.oc-lt{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%}
+.oc-lt div{background:#fff;border-radius:14px;border:1.5px solid var(--line);padding:16px;text-align:center}
+.oc-lt i{display:block;width:30px;height:30px;border-radius:50%;margin:0 auto 10px}
+.oc-lt b{display:block;font-size:18px}.oc-lt small{font-size:13.5px;color:var(--muted)}
+/* p1 control */
+.oc-fl{width:100%}
+.oc-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:var(--c);color:#fff;font-weight:700;font-size:15px}
+.oc-toast{margin-top:16px;display:flex;align-items:center;gap:8px;justify-content:center;font-size:15px;font-weight:600;color:var(--c2);opacity:0}
+.slide.play .oc-p1 .oc-toast{animation:rise .5s 1.6s both}
+/* p2 log */
+.oc-log{width:100%;height:230px;border-radius:14px;background:#0f1d2c;color:#d8e4ee;font:12.5px/1.65 "JetBrains Mono",monospace;padding:10px 14px;overflow:hidden;position:relative}
+.oc-log .bar{display:flex;gap:8px;margin-bottom:6px}
+.oc-log .bar span{font:600 11.5px "Outfit",sans-serif;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:#aac0d4}
+.oc-log .bar span.on{background:#4fb3a9;color:#08201e}
+.oc-ln{display:block;white-space:nowrap;opacity:0}
+.oc-ln.er{color:#ff9a9a}
+.slide.play .oc-p2 .oc-ln{animation:rise .4s both}
+/* p3 knock */
+.oc-kn{display:flex;align-items:center;width:100%}
+.oc-door{display:grid;justify-items:center;gap:6px}
+.oc-door .bx{width:78px;height:96px;border-radius:12px 12px 4px 4px;border:3px solid var(--ink);background:#fff;display:grid;place-items:center;font:700 20px "Outfit",sans-serif;position:relative}
+.oc-door .bx::after{content:"";position:absolute;right:10px;top:50%;width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.oc-res{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.oc-res span{font-size:14.5px;font-weight:600;padding:5px 12px;border-radius:999px}
+</style>
+<section class="slide" data-layer="ch1" data-title="Service Harbor 能做的四件事" data-steps="3">
+  <span class="tag a"><svg class="i"><use href="#i-lighthouse"/></svg>第一章 · 一句話介紹</span>
+  <h2 class="a" style="--d:.1s">Service Harbor：港口的管理處</h2>
+  <p class="lead a" style="--d:.2s">在瀏覽器裡，看、控制、追蹤區網內 Linux 主機上的服務。它只做四件事：</p>
+  <div class="body" style="top:226px">
+    <div class="oc-w">
+      <div class="oc-tabs stg" data-d=".3" data-s=".06">
+        <button data-go="0"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span>看燈號：誰在跑</button>
+        <button data-go="1"><span class="ic"><svg class="i"><use href="#i-power"/></svg></span>下令：開船、停船</button>
+        <button data-go="2"><span class="ic"><svg class="i"><use href="#i-log"/></svg></span>翻日誌：發生什麼事</button>
+        <button data-go="3"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span>敲門：連得到嗎</button>
+        <p class="small" style="margin:4px 2px 0">不需要資料庫，也不需要前端建置；網站以一般帳號執行。</p>
+      </div>
+      <div class="oc-pw a fade" style="--d:.4s">
+        <div class="oc-p oc-p0"><h3>看燈號</h3><p>每個服務一張卡片，顏色告訴你它現在的狀態。</p>
+          <div class="oc-stage"><div class="oc-lt stg" data-d=".2" data-s=".15">
+            <div><i style="background:#2aa775"></i><b>Running</b><small>正在執行</small></div>
+            <div><i style="background:#9aa6b2"></i><b>Stopped</b><small>停著，沒在跑</small></div>
+            <div><i style="background:var(--red)"></i><b>Failed</b><small>跑到一半出錯</small></div>
+          </div></div>
+        </div>
+        <div class="oc-p oc-p1"><h3>下令</h3><p>Start、Stop、Restart 一按就送出，送出前會先跳確認視窗。</p>
+          <div class="oc-stage"><div class="oc-fl">
+            <div class="fl">
+              <div class="nd k1"><div class="bx sq"><svg class="i"><use href="#i-user"/></svg></div><b>按 Restart</b></div>
+              <div class="ar" style="--dot:var(--c1);--dd:.2s"><i></i></div>
+              <div class="nd k4"><div class="bx sq"><svg class="i"><use href="#i-alert"/></svg></div><b>確認視窗</b><small>真的要重啟？</small></div>
+              <div class="ar" style="--dot:var(--c1);--dd:.8s"><i></i></div>
+              <div class="nd k2"><div class="bx sq"><svg class="i"><use href="#i-captain"/></svg></div><b>systemd 執行</b><small>systemctl restart</small></div>
+            </div>
+            <p class="oc-toast"><svg class="i"><use href="#i-ok"/></svg>結果用提示訊息告訴你成功或失敗</p>
+          </div></div>
+        </div>
+        <div class="oc-p oc-p2"><h3>翻日誌</h3><p>看最近幾行，或即時追蹤新寫進來的訊息，也能篩關鍵字。</p>
+          <div class="oc-stage"><div class="oc-log">
+            <div class="bar"><span class="on">Live</span><span>error</span><span>複製最近 10 行</span></div>
+            <span class="oc-ln" style="animation-delay:.2s">12:00:01 example-web: listening on :9000</span>
+            <span class="oc-ln" style="animation-delay:.5s">12:00:14 example-web: GET / 200</span>
+            <span class="oc-ln" style="animation-delay:.8s">12:00:15 example-web: GET /api 200</span>
+            <span class="oc-ln er" style="animation-delay:1.1s">12:00:21 example-web: ERROR db timeout</span>
+            <span class="oc-ln" style="animation-delay:1.4s">12:00:22 example-web: retrying…</span>
+            <span class="oc-ln" style="animation-delay:1.7s">12:00:23 example-web: GET / 200</span>
+          </div></div>
+        </div>
+        <div class="oc-p oc-p3"><h3>敲門</h3><p>從 Dashboard 這台去敲某個位址的某扇門（Port），看有沒有人應門。</p>
+          <div class="oc-stage"><div style="width:100%">
+            <div class="oc-kn">
+              <div class="nd k1"><div class="bx sq"><svg class="i"><use href="#i-lighthouse"/></svg></div><b>Dashboard</b></div>
+              <div class="ar" style="--dot:var(--c1);--dd:.3s"><b>TCP 連線</b><i></i></div>
+              <div class="oc-door"><div class="bx">9000</div><b style="font-size:14px">192.168.1.20</b></div>
+            </div>
+            <div class="oc-res"><span style="background:var(--c2-bg);color:var(--c2)">有人應門 → Open</span><span style="background:var(--gray-bg);color:var(--gray)">沒人應門 → Unreachable</span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1.3 服務、systemd、unit ===================== -->
+<style>
+.mp-map{display:grid;gap:12px}
+.mp-row{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center}
+.mp-cell{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--zone);height:76px}
+.mp-cell b{font-size:18px;display:block}
+.mp-cell small{font-size:13.5px;color:var(--muted);display:block;line-height:1.35}
+.mp-cell.f{background:#fff;border:1.5px solid var(--line)}
+.mp-arr{height:2px;margin:0 6px;background:var(--line);position:relative}
+.mp-arr::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid #b7c0d6;border-right:0}
+.sy-scene{position:relative;height:100%;border-radius:20px;background:var(--c1-bg);padding:16px 20px}
+.sy-cap{display:flex;align-items:center;gap:14px}
+.sy-cap .ic{background:var(--c1);color:#fff}
+.sy-cap b{font-size:18px;display:block}.sy-cap small{font-size:13.5px;color:var(--muted)}
+.sy-gear{animation:spin 6s linear infinite;display:inline-block}
+.sy-ships{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.sy-ship{background:#fff;border-radius:12px;padding:10px;text-align:center;font:500 12px "JetBrains Mono",monospace;border:1.5px solid var(--line)}
+.sy-ship svg{font-size:26px;color:var(--c1);display:block;margin:0 auto 4px}
+.sy-ship i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2aa775;margin-right:5px;animation:blink 1.6s infinite}
+.sy-ship:nth-child(2) i{animation-delay:.5s}.sy-ship:nth-child(3) i{animation-delay:1s}
+.sy-unit{margin-top:14px}
+.sy-note{margin-top:12px;font-size:14.5px}
+</style>
+<section class="slide" data-layer="ch1" data-title="服務、systemd、unit 是什麼">
+  <span class="tag a"><svg class="i"><use href="#i-captain"/></svg>第一章 · 基本觀念</span>
+  <h2 class="a" style="--d:.1s">服務是船，systemd 是船長</h2>
+  <div class="body" style="top:170px">
+    <div class="cols" style="grid-template-columns:600px minmax(0,1fr);gap:32px">
+      <div class="mp-map stg" data-d=".3" data-s=".15">
+        <div class="mp-row"><div class="mp-cell"><span class="ic k1"><svg class="i"><use href="#i-cpu"/></svg></span><div><b>服務（service）</b><small>一直在背景跑的程式，例如網站、機器人</small></div></div><div class="mp-arr"></div><div class="mp-cell f"><span class="ic k3"><svg class="i"><use href="#i-ship"/></svg></span><div><b>港裡的船</b><small>一艘艘各做各的事</small></div></div></div>
+        <div class="mp-row"><div class="mp-cell"><span class="ic k1"><svg class="i"><use href="#i-gear"/></svg></span><div><b>systemd</b><small>Linux 開機後負責管服務的程式</small></div></div><div class="mp-arr"></div><div class="mp-cell f"><span class="ic k3"><svg class="i"><use href="#i-captain"/></svg></span><div><b>船長</b><small>開船、停船、出事時記下來</small></div></div></div>
+        <div class="mp-row"><div class="mp-cell"><span class="ic k1"><svg class="i"><use href="#i-file"/></svg></span><div><b>unit 檔</b><small>例：example-web.service</small></div></div><div class="mp-arr"></div><div class="mp-cell f"><span class="ic k3"><svg class="i"><use href="#i-book"/></svg></span><div><b>船的航行說明書</b><small>寫著要跑什麼、掛了要不要重開</small></div></div></div>
+        <div class="mp-row"><div class="mp-cell"><span class="ic k1"><svg class="i"><use href="#i-term"/></svg></span><div><b>systemctl</b><small>對 systemd 下指令的工具</small></div></div><div class="mp-arr"></div><div class="mp-cell f"><span class="ic k3"><svg class="i"><use href="#i-chat"/></svg></span><div><b>對船長喊話</b><small>Service Harbor 就是替你喊</small></div></div></div>
+      </div>
+      <div class="sy-scene a" style="--d:.6s">
+        <div class="sy-cap"><span class="ic lg"><span class="sy-gear"><svg class="i"><use href="#i-gear"/></svg></span></span><div><b>systemd 同時照顧很多艘船</b><small>開機自動啟動、掛了可自動重開</small></div></div>
+        <div class="sy-ships">
+          <div class="sy-ship"><svg class="i"><use href="#i-ship"/></svg><i></i>example-web</div>
+          <div class="sy-ship"><svg class="i"><use href="#i-ship"/></svg><i></i>example-api</div>
+          <div class="sy-ship"><svg class="i"><use href="#i-ship"/></svg><i></i>example-db</div>
+        </div>
+        <div class="code out xs sy-unit" data-t="unit 檔長這樣（示意）"><pre><span class="hh">[Unit]</span>
+<span class="hk">Description</span>=Example Web
+<span class="hh">[Service]</span>
+<span class="hk">ExecStart</span>=/usr/bin/python3 app.py
+<span class="hk">Restart</span>=<span class="hp">on-failure</span>
+<span class="hh">[Install]</span>
+<span class="hk">WantedBy</span>=default.target</pre></div>
+        <div class="note sy-note"><svg class="i"><use href="#i-info"/></svg><span>Service Harbor 不寫 unit 檔，只管理<b>已經存在</b>的 unit。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1.4 user / system scope ===================== -->
+<style>
+.sc-w{display:grid;grid-template-columns:1fr 1fr;gap:24px;height:100%}
+.sc-c{border-radius:20px;padding:20px 22px;background:var(--zone);border:2px solid transparent;transition:opacity .4s,border-color .4s,background .4s;opacity:.35}
+[data-step="0"] .sc-u,[data-step="1"] .sc-s{opacity:1;border-color:var(--k);background:var(--kb)}
+.sc-c h3{font-size:24px;display:flex;align-items:center;gap:12px}
+.sc-c h3 small{font-size:15px;color:var(--muted);font-weight:600}
+.sc-pic{display:flex;align-items:center;gap:14px;margin:18px 0 18px;padding:18px 16px;border-radius:14px;background:#fff}
+.sc-pic .ic{width:52px;height:52px;font-size:26px}
+.sc-pic b{font-size:17px;display:block}.sc-pic small{font-size:14px;color:var(--muted)}
+.sc-li{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:17px}
+.sc-li li{display:flex;gap:8px;align-items:flex-start}
+.sc-li svg{color:var(--k);margin-top:4px}
+.sc-c .code{margin-top:22px}
+.sc-c .code pre{font-size:14px;padding:14px 16px}
+</style>
+<section class="slide" data-layer="ch1" data-title="user scope 和 system scope" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-users"/></svg>第一章 · 兩種服務</span>
+  <h2 class="a" style="--d:.1s">私人船和公家船：user scope 與 system scope</h2>
+  <div class="body" style="top:176px">
+    <div class="sc-w">
+      <div class="sc-c sc-u k2 a" style="--d:.25s">
+        <h3><span class="ic k2"><svg class="i"><use href="#i-user"/></svg></span>user scope <small>私人船</small></h3>
+        <div class="sc-pic"><span class="ic k2"><svg class="i"><use href="#i-ship"/></svg></span><div><b>屬於某個一般帳號</b><small>由那個帳號自己的「user manager」管理</small></div></div>
+        <ul class="sc-li">
+          <li><svg class="i"><use href="#i-check"/></svg>帳號自己就能啟動、停止，<b>不用 sudo</b></li>
+          <li><svg class="i"><use href="#i-check"/></svg>想在還沒登入時也跑，要開 linger</li>
+        </ul>
+        <div class="code out xs" data-t="Dashboard 實際下的指令（示意）"><pre>systemctl <span class="hp">--user</span> restart example-web.service</pre></div>
+      </div>
+      <div class="sc-c sc-s k3 a" style="--d:.35s">
+        <h3><span class="ic k3"><svg class="i"><use href="#i-server"/></svg></span>system scope <small>公家船</small></h3>
+        <div class="sc-pic"><span class="ic k3"><svg class="i"><use href="#i-gate"/></svg></span><div><b>屬於整台主機</b><small>由系統層級的 systemd 管理</small></div></div>
+        <ul class="sc-li">
+          <li><svg class="i"><use href="#i-lock"/></svg>控制需要管理員授權：<b>一個 unit、一個動作</b>逐條列在 sudoers</li>
+          <li><svg class="i"><use href="#i-lock"/></svg>沒列到的，網頁按了也不會執行</li>
+        </ul>
+        <div class="code out xs" data-t="Dashboard 實際下的指令（示意）"><pre><span class="hp">sudo -n</span> /usr/bin/systemctl restart example.service</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1.5 Port 與 TCP 敲門 ===================== -->
+<style>
+.pt-box{position:relative;height:100%;border-radius:20px;background:var(--zone)}
+.pt-twr{position:absolute;left:40px;top:90px;display:grid;justify-items:center;gap:6px}
+.pt-twr .bx{width:86px;height:86px;border-radius:20px;background:var(--c1);color:#fff;display:grid;place-items:center;font-size:40px}
+.pt-twr b{font-size:15px}.pt-twr small{font:500 12px "JetBrains Mono",monospace;color:var(--muted)}
+.pt-line{position:absolute;left:150px;top:132px;width:420px;height:3px;background:#c3cadb}
+.pt-pk{position:absolute;left:150px;top:125px;width:16px;height:16px;border-radius:50%;background:var(--c1);opacity:0}
+.slide.play .pt-pk{animation:pt-go 1.6s ease-in-out infinite .6s}
+@keyframes pt-go{0%{transform:translateX(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateX(404px);opacity:0}}
+.pt-hs{position:absolute;left:580px;top:18px;width:390px;height:250px;border-radius:18px;background:#fff;border:2px solid var(--ink);padding:14px 18px}
+.pt-hs h5{margin:0;font-size:15px;display:flex;justify-content:space-between}
+.pt-hs h5 small{font:500 12.5px "JetBrains Mono",monospace;color:var(--muted)}
+.pt-door{position:absolute;left:30px;top:50px;width:96px;height:140px;border:3px solid var(--ink);border-radius:12px 12px 4px 4px;display:grid;place-items:center;font:700 22px "Outfit",sans-serif;background:var(--zone)}
+.pt-door::after{content:"";position:absolute;right:12px;top:70px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.pt-in{position:absolute;left:150px;top:60px;right:16px;bottom:16px;display:grid;place-items:center;text-align:center}
+.pt-in>div{display:none}
+[data-step="0"] .pt-in .v0,[data-step="1"] .pt-in .v1,[data-step="2"] .pt-in .v2{display:grid;justify-items:center;gap:6px;animation:pop .5s both}
+.pt-in svg{font-size:44px}
+.pt-in b{font-size:16px}.pt-in small{font-size:13px;color:var(--muted)}
+[data-step="1"] .pt-door{background:#e6e9ee;color:#a0a9b3}
+.pt-res{position:absolute;left:40px;right:40px;bottom:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pt-res div{border-radius:14px;padding:12px 16px;background:#fff;border:1.5px solid var(--line);opacity:.4;transition:opacity .35s,border-color .35s}
+[data-step="0"] .pt-res .r0,[data-step="1"] .pt-res .r1,[data-step="2"] .pt-res .r2{opacity:1;border-color:var(--k)}
+.pt-res b{display:flex;align-items:center;gap:8px;font-size:17px;color:var(--k)}
+.pt-res p{margin:4px 0 0;font-size:14.5px;color:var(--muted);line-height:1.45}
+</style>
+<section class="slide" data-layer="ch1" data-title="Port 與 TCP 敲門" data-steps="2">
+  <span class="tag a"><svg class="i"><use href="#i-door"/></svg>第一章 · Port</span>
+  <h2 class="a" style="--d:.1s">Port 是門牌號碼，TCP 檢查就是去敲門</h2>
+  <p class="lead a" style="--d:.2s">一台主機（一個 IP）上有很多扇門，每個網路服務守在其中一扇，例如 9000 號門。</p>
+  <div class="body" style="top:232px">
+    <div class="pt-box a fade" style="--d:.3s">
+      <div class="pt-twr"><div class="bx"><svg class="i"><use href="#i-lighthouse"/></svg></div><b>Dashboard 主機</b><small>從這裡出發</small></div>
+      <div class="pt-line"></div><span class="pt-pk"></span>
+      <div class="pt-hs">
+        <h5>目標主機<small>192.168.1.20</small></h5>
+        <div class="pt-door">9000</div>
+        <div class="pt-in">
+          <div class="v0"><svg class="i" style="color:var(--c2)"><use href="#i-ok"/></svg><b>有人應門</b><small>連線成功</small></div>
+          <div class="v1"><svg class="i" style="color:var(--gray)"><use href="#i-x"/></svg><b>沒人應門</b><small>沒在聽、被擋或逾時</small></div>
+          <div class="v2"><svg class="i" style="color:var(--c4)"><use href="#i-alert"/></svg><b>門開了，但店裡亂成一團</b><small>網站可能照樣回錯誤頁</small></div>
+        </div>
+      </div>
+      <div class="pt-res">
+        <div class="r0 k2"><b><span class="dot"></span>Open</b><p>這個 IP 的這個 Port 連得上。</p></div>
+        <div class="r1 kg"><b><span class="dot st"></span>Unreachable</b><p>連不上。服務沒開、防火牆擋住，或主機不在。</p></div>
+        <div class="r2 k4"><b><svg class="i"><use href="#i-alert"/></svg>Open ≠ 健康</b><p>不代表網頁功能正常，也不保證應門的就是你以為的那個服務。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1.6 journal ===================== -->
+<style>
+.jn-w{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:30px;height:100%}
+.jn-sc{position:relative;border-radius:20px;background:var(--zone);height:100%}
+.jn-sc>svg{position:absolute;inset:0}
+.jn-ship{position:absolute;left:24px;width:150px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:#fff;border:1.5px solid var(--line);font:500 12.5px "JetBrains Mono",monospace}
+.jn-ship svg{color:var(--c1);font-size:20px}
+.jn-book{position:absolute;left:250px;top:120px;width:150px;height:140px;border-radius:14px;background:var(--c1);color:#fff;display:grid;place-items:center;align-content:center;gap:6px;text-align:center}
+.jn-book svg{font-size:44px}
+.jn-book b{font-size:16px}.jn-book small{font-size:12.5px;opacity:.85}
+.jn-cap{position:absolute;left:24px;right:24px;bottom:18px;font-size:15px;color:var(--muted);text-align:center}
+.jn-ft{display:grid;gap:10px}
+.jn-ft .card{display:flex;gap:12px;align-items:flex-start;padding:12px 16px}
+.jn-ft .card b{font-size:16.5px;display:block}
+.jn-ft .card small{font-size:14px;color:var(--muted)}
+</style>
+<section class="slide" data-layer="ch1" data-title="journal 日誌">
+  <span class="tag a"><svg class="i"><use href="#i-log"/></svg>第一章 · 日誌</span>
+  <h2 class="a" style="--d:.1s">journal：所有船共用的航海日誌</h2>
+  <p class="lead a" style="--d:.2s">服務印出來的每一行訊息，systemd 都會收進 journal，並標上是哪個服務、什麼時間。</p>
+  <div class="body" style="top:232px">
+    <div class="jn-w">
+      <div class="jn-sc a fade" style="--d:.3s">
+        <svg viewBox="0 0 640 400" width="100%" height="100%" preserveAspectRatio="none">
+          <g fill="none" stroke="#c3cadb" stroke-width="2.5" stroke-dasharray="6 6">
+            <path id="jn-a" d="M174 60 C 220 60, 210 170, 250 170"/>
+            <path id="jn-b" d="M174 190 L250 190"/>
+            <path id="jn-c" d="M174 320 C 220 320, 210 210, 250 210"/>
+          </g>
+          <circle r="6" style="fill:var(--c1)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#jn-a"/></animateMotion></circle>
+          <circle r="6" style="fill:var(--c1)"><animateMotion dur="2s" begin=".6s" repeatCount="indefinite"><mpath href="#jn-b"/></animateMotion></circle>
+          <circle r="6" style="fill:var(--red)"><animateMotion dur="2s" begin="1.2s" repeatCount="indefinite"><mpath href="#jn-c"/></animateMotion></circle>
+        </svg>
+        <div class="jn-ship" style="top:42px"><svg class="i"><use href="#i-ship"/></svg>example-web</div>
+        <div class="jn-ship" style="top:172px"><svg class="i"><use href="#i-ship"/></svg>example-api</div>
+        <div class="jn-ship" style="top:302px"><svg class="i"><use href="#i-ship"/></svg>example-bot</div>
+        <div class="jn-book"><svg class="i"><use href="#i-book"/></svg><b>journal</b><small>依服務、時間分類</small></div>
+        <div class="jn-cap" style="left:420px;right:16px;top:150px;bottom:auto;text-align:left">翻的時候只看<br>某一艘船的紀錄：<br><code>-u example-web</code></div>
+      </div>
+      <div class="jn-ft stg" data-d=".5" data-s=".12">
+        <div class="card"><span class="ic k1"><svg class="i"><use href="#i-file"/></svg></span><div><b>最近幾行</b><small>打開服務詳情就看得到</small></div></div>
+        <div class="card"><span class="ic k1"><svg class="i"><use href="#i-zap"/></svg></span><div><b>即時追蹤</b><small>新訊息一寫進來就推到網頁（SSE）</small></div></div>
+        <div class="card"><span class="ic k1"><svg class="i"><use href="#i-search"/></svg></span><div><b>篩選</b><small>關鍵字、嚴重程度</small></div></div>
+        <div class="card"><span class="ic k1"><svg class="i"><use href="#i-copy"/></svg></span><div><b>複製最近 5／10／20 行</b><small>回報問題時直接貼</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1.7 架構 ===================== -->
+<style>
+.ar7{display:grid;grid-template-columns:200px 60px 260px 60px minmax(0,1fr);align-items:center;height:330px}
+.ar7-n{border-radius:18px;padding:16px;text-align:center;background:var(--zone);height:100%;display:grid;align-content:center;justify-items:center;gap:6px}
+.ar7-n .ic{width:60px;height:60px;font-size:30px}
+.ar7-n b{font-size:18px}.ar7-n small{font-size:13.5px;color:var(--muted);line-height:1.4}
+.ar7-n.main{background:var(--c1);color:#fff}.ar7-n.main small{color:rgba(255,255,255,.8)}.ar7-n.main .ic{background:rgba(255,255,255,.15);color:#fff}
+.ar7 .ar{margin:0 8px}
+.ar7-out{display:grid;gap:10px;height:100%;align-content:center}
+.ar7-out div{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:#fff;border:1.5px solid var(--line)}
+.ar7-out b{font:600 14px "JetBrains Mono",monospace;display:block}
+.ar7-out small{font-size:13px;color:var(--muted)}
+.ar7-out .ic{width:38px;height:38px;font-size:19px}
+.ar7-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;justify-content:center}
+.ar7-tags span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
+</style>
+<section class="slide" data-layer="ch1" data-title="網站背後的架構">
+  <span class="tag a"><svg class="i"><use href="#i-layers"/></svg>第一章 · 架構剖面</span>
+  <h2 class="a" style="--d:.1s">按下按鈕之後，背後發生什麼事？</h2>
+  <div class="body" style="top:172px">
+    <div class="ar7">
+      <div class="ar7-n a" style="--d:.25s"><span class="ic k1"><svg class="i"><use href="#i-browser"/></svg></span><b>瀏覽器</b><small>原生 HTML／CSS／JS<br>同一個網址、同源請求</small></div>
+      <div class="ar a fade" style="--d:.4s;--dot:var(--c1);--dd:.8s"><b>API</b><i></i></div>
+      <div class="ar7-n main a" style="--d:.5s"><span class="ic"><svg class="i"><use href="#i-lighthouse"/></svg></span><b>FastAPI 後端</b><small>以<b>一般帳號</b>執行，不是 root</small>
+        <div class="ar7-tags"><span>登入 session</span><span>allowlist</span><span>固定指令</span></div></div>
+      <div class="ar a fade" style="--d:.7s;--dot:var(--c2);--dd:1.2s"><i></i></div>
+      <div class="ar7-out stg" data-d=".8" data-s=".12">
+        <div><span class="ic k2"><svg class="i"><use href="#i-gear"/></svg></span><div><b>systemctl</b><small>查狀態、啟停</small></div></div>
+        <div><span class="ic k2"><svg class="i"><use href="#i-log"/></svg></span><div><b>journalctl</b><small>讀日誌</small></div></div>
+        <div><span class="ic k4"><svg class="i"><use href="#i-key"/></svg></span><div><b>ssh</b><small>把上面兩個帶到遠端主機</small></div></div>
+        <div><span class="ic kg"><svg class="i"><use href="#i-folder"/></svg></span><div><b>data/*.json</b><small>設定存在本機 JSON，不用資料庫</small></div></div>
+      </div>
+    </div>
+    <div class="nxq a" style="--d:1.4s"><svg class="i"><use href="#i-arrow"/></svg>觀念都有了。下一個問題：要怎麼把它裝到主機上？</div>
+  </div>
+</section>
+
+<!-- ===================== 第二章 大標 ===================== -->
+<section class="slide sec" data-layer="ch2" data-title="第二章：安裝與第一次登入">
+  <div class="field">
+    <small class="a" style="--d:.05s">第二章</small>
+    <h1 class="a" style="--d:.15s">安裝與<br>第一次登入</h1>
+    <p class="a" style="--d:.25s">一個腳本、四個問題，就能在區網打開它</p>
+    <div class="art a fade" style="--d:.5s">
+      <svg viewBox="0 0 460 240" width="460" height="240" style="overflow:visible">
+        <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="10" y="60" width="150" height="110" rx="12"/><path d="M10 84h150M32 110l16 12-16 12M60 134h40"/>
+          <rect x="300" y="60" width="150" height="110" rx="12"/><path d="M300 84h150"/>
+          <path d="M340 128l14 14 28-30"/>
+        </g>
+        <g fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5" stroke-dasharray="7 6"><path id="s2-a" d="M168 115 L292 115"/></g>
+        <g fill="rgba(255,255,255,.75)"><rect x="40" y="196" width="80" height="8" rx="4"/><rect x="330" y="196" width="90" height="8" rx="4"/></g>
+        <circle r="7" fill="#fff"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#s2-a"/></animateMotion></circle>
+        <g transform="translate(230 34)"><g style="transform-origin:0 0;animation:spin 5s linear infinite"><circle r="14" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 5"/></g></g>
+      </svg>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">要裝到哪台、用哪個帳號、<br>開在哪個門牌？</h2>
+    <ul class="learn s1-learn stg" data-d=".5" data-s=".08">
+      <li><span><svg class="i"><use href="#i-check"/></svg></span>前置需求</li>
+      <li><span><svg class="i"><use href="#i-download"/></svg></span>clone 加 setup.sh</li>
+      <li><span><svg class="i"><use href="#i-chat"/></svg></span>安裝器的四個問題</li>
+      <li><span><svg class="i"><use href="#i-users"/></svg></span>user 模式和 system 模式</li>
+      <li><span><svg class="i"><use href="#i-globe"/></svg></span>0.0.0.0、連線網址與防火牆</li>
+      <li><span><svg class="i"><use href="#i-shield"/></svg></span>安全底線</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">為什麼</div><div class="on">安裝</div><div>日常使用</div><div>遠端主機</div><div>維運</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 2.1 前置需求 ===================== -->
+<style>
+.rq-w{display:grid;grid-template-columns:minmax(0,1fr) 520px;gap:30px}
+.rq-l{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rq-l .card{padding:16px 18px}
+.rq-l .card h4{font-size:18px}
+.rq-l .card p{font-size:15.5px}
+.rq-l .card{min-height:150px}
+</style>
+<section class="slide" data-layer="ch2" data-title="前置需求">
+  <span class="tag a"><svg class="i"><use href="#i-check"/></svg>第二章 · 準備</span>
+  <h2 class="a" style="--d:.1s">開始之前：主機上要有這四樣</h2>
+  <div class="body" style="top:172px">
+    <div class="rq-w">
+      <div>
+        <div class="rq-l stg" data-d=".25" data-s=".12">
+          <div class="card w"><h4><span class="ic k2"><svg class="i"><use href="#i-server"/></svg></span>Ubuntu + systemd</h4><p>目前在 Ubuntu 24.04.3 LTS 上測過，其他版本尚未完整驗證。</p></div>
+          <div class="card w"><h4><span class="ic k2"><svg class="i"><use href="#i-cpu"/></svg></span>Python 3</h4><p>加上 venv／pip（setup.sh 用），或改裝 uv（setup-uv.sh 用）。</p></div>
+          <div class="card w"><h4><span class="ic k2"><svg class="i"><use href="#i-key"/></svg></span>OpenSSH client</h4><p>要有 ssh、ssh-keygen、ssh-keyscan，管遠端主機時會用到。</p></div>
+          <div class="card w"><h4><span class="ic kr"><svg class="i"><use href="#i-user"/></svg></span>一般帳號</h4><p><b>不要</b>用 sudo 執行安裝腳本；腳本會拒絕 root。</p></div>
+        </div>
+        <div class="note warn a" style="--d:.9s;margin-top:16px"><svg class="i"><use href="#i-info"/></svg><span>安裝腳本<b>不會</b>自己裝 apt 套件。缺什麼，它會停下來告訴你要裝哪個。</span></div>
+      </div>
+      <div class="vs">
+        <div class="code sm cmd a" style="--d:.5s" data-t="先檢查有沒有"><pre><span class="cm"># 看得到版本就代表有</span>
+python3 --version
+python3 -m venv --help
+ssh -V</pre></div>
+        <div class="code sm cmd wrap a" style="--d:.7s" data-t="缺少時才執行（需要管理員）"><pre>sudo apt update
+sudo apt install python3 python3-pip python3-venv openssh-client</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.2 clone + setup ===================== -->
+<style>
+.st-w{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:30px}
+.st-uv{display:none;margin-top:12px}
+.on1 .st-uv{display:block;animation:rise .5s both}
+.st-pg{border-radius:18px;background:var(--zone);padding:16px 18px}
+.st-pg h4{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.st-pg ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.st-pg li{display:flex;align-items:center;gap:10px;font-size:14.5px;padding:5px 10px;border-radius:9px;background:#fff}
+.st-pg li i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+.slide.play .st-pg li i{animation:st-ok .3s both;animation-delay:calc(var(--n)*.28s + .9s)}
+@keyframes st-ok{to{background:var(--c2);border-color:var(--c2)}}
+.st-pg li:last-child{font-weight:700}
+</style>
+<section class="slide" data-layer="ch2" data-title="clone 加 setup.sh" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-download"/></svg>第二章 · 動手安裝</span>
+  <h2 class="a" style="--d:.1s">三行指令：下載、進資料夾、跑安裝器</h2>
+  <div class="body" style="top:172px">
+    <div class="st-w">
+      <div>
+        <div class="code cmd wrap a" style="--d:.3s" data-t="以一般帳號執行，不要加 sudo"><pre>git clone https://github.com/xthywork/service-harbor.git "$HOME/host-service-dashboard"
+cd "$HOME/host-service-dashboard"
+bash scripts/setup.sh</pre></div>
+        <div class="code sm cmd st-uv" data-t="另一種：用 uv 建環境（要先自行裝好 uv）"><pre>bash scripts/setup-uv.sh</pre></div>
+        <div class="note a" style="--d:.8s;margin-top:14px"><svg class="i"><use href="#i-info"/></svg><span>兩個入口結果一樣，都把套件裝進專案裡的 <code>.venv/</code>。差別只在用 pip 還是 uv 建環境，按 → 看 uv 版。</span></div>
+      </div>
+      <div class="st-pg a" style="--d:.5s">
+        <h4><svg class="i" style="color:var(--c2)"><use href="#i-play"/></svg>安裝器會逐步顯示進度</h4>
+        <ol>
+          <li style="--n:0"><i></i>前置檢查</li>
+          <li style="--n:1"><i></i>linger（必要時才 sudo）</li>
+          <li style="--n:2"><i></i>建立 venv、安裝套件</li>
+          <li style="--n:3"><i></i>停止既有的 Dashboard</li>
+          <li style="--n:4"><i></i>檢查 IP 和 Port</li>
+          <li style="--n:5"><i></i>寫入設定與 systemd unit</li>
+          <li style="--n:6"><i></i>daemon-reload、enable、restart</li>
+          <li style="--n:7"><i></i>連三次 HTTP 確認真的能開</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.3 四個問題 ===================== -->
+<style>
+.q4 .tb-w{grid-template-columns:280px minmax(0,1fr)}
+.q4-t{margin-top:14px}
+.q4-t pre .on{background:rgba(255,210,122,.16);border-radius:4px}
+.q4-pt{display:grid;gap:12px;margin-top:18px;font-size:17px}
+.q4-pt div{display:flex;gap:8px;align-items:flex-start}
+.q4-pt svg{color:var(--c);margin-top:4px}
+</style>
+<section class="slide q4" data-layer="ch2" data-title="安裝器的四個問題" data-steps="3">
+  <span class="tag a"><svg class="i"><use href="#i-chat"/></svg>第二章 · 安裝器問答</span>
+  <h2 class="a" style="--d:.1s">安裝器會問你四件事</h2>
+  <div class="body" style="top:172px">
+    <div class="tb-w">
+      <div class="tb-tabs stg" data-d=".25" data-s=".06">
+        <button data-go="0"><span class="ic"><svg class="i"><use href="#i-lock"/></svg></span>① 登入密碼</button>
+        <button data-go="1"><span class="ic"><svg class="i"><use href="#i-globe"/></svg></span>② 監聽 IP</button>
+        <button data-go="2"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span>③ Port</button>
+        <button data-go="3"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span>④ 安裝模式</button>
+        <p class="small" style="margin:4px 2px 0">最後會列出帳號、unit 路徑、監聽位址和資料目錄，輸入 <code>y</code> 才開始。</p>
+      </div>
+      <div class="tb-pw a fade" style="--d:.4s">
+        <div class="tb-p tb-p0"><h3>① 登入密碼</h3><p>打開網頁時要輸入的密碼。輸入時看不到字，要打兩次確認。</p>
+          <div class="code out sm q4-t" data-t="終端機畫面（示意）"><pre>Dashboard password: <span class="hv">（輸入時不顯示）</span>
+Confirm password:  <span class="hv">（再打一次）</span></pre></div>
+          <div class="q4-pt"><div><svg class="i"><use href="#i-check"/></svg>1 到 256 個字元，空白也算，不會被截斷</div><div><svg class="i"><use href="#i-check"/></svg>重跑 setup 時可留白，沿用舊密碼</div></div>
+        </div>
+        <div class="tb-p tb-p1"><h3>② 監聽 IP</h3><p>網站要在哪個網路介面上「接電話」。</p>
+          <div class="code out sm q4-t" data-t="終端機畫面（示意）"><pre>Listen IP address [<span class="hp">0.0.0.0</span>]: <span class="hv">（直接 Enter 用預設）</span></pre></div>
+          <div class="q4-pt"><div><svg class="i"><use href="#i-check"/></svg><code>0.0.0.0</code>：所有 IPv4 介面都接（預設）</div><div><svg class="i"><use href="#i-check"/></svg><code>127.0.0.1</code>：只有本機自己連得到</div><div><svg class="i"><use href="#i-check"/></svg>指定的 IP 必須真的存在於這台主機</div></div>
+        </div>
+        <div class="tb-p tb-p2"><h3>③ Port</h3><p>網站守在哪一扇門。</p>
+          <div class="code out sm q4-t" data-t="終端機畫面（示意）"><pre>TCP port (1024-65535) [<span class="hp">8765</span>]: <span class="hv">（直接 Enter 用預設）</span></pre></div>
+          <div class="q4-pt"><div><svg class="i"><use href="#i-check"/></svg>範圍 1024–65535，一般帳號不用特權就能開</div><div><svg class="i"><use href="#i-check"/></svg>被別的程式占用時，安裝器會檢查出來</div></div>
+        </div>
+        <div class="tb-p tb-p3"><h3>④ 安裝模式</h3><p>Dashboard 自己這艘船，要交給哪一位船長管。</p>
+          <div class="code out sm q4-t" data-t="終端機畫面（示意）"><pre>systemd location: user (~/.config) or system (/etc) [<span class="hp">user</span>]:</pre></div>
+          <div class="q4-pt"><div><svg class="i"><use href="#i-check"/></svg><b>user</b>（預設）：你帳號自己的 user manager</div><div><svg class="i"><use href="#i-check"/></svg><b>system</b>：系統 systemd，但網站仍以你的帳號執行</div><div><svg class="i"><use href="#i-info"/></svg>下一頁比較兩者</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.4 user / system 模式 ===================== -->
+<style>
+.md-tbl td{font-size:16.5px;padding:14px 12px}
+.md-tbl td:nth-child(2),.md-tbl td:nth-child(3){width:40%}
+.md-tbl code{font-size:13px;white-space:normal}
+.md-lg{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px 16px;border-radius:14px;background:var(--c2-bg)}
+.md-lg .ic{background:#fff}
+.md-lg b{font-size:16px}
+.md-lg small{display:block;font-size:14px;color:var(--muted)}
+</style>
+<section class="slide" data-layer="ch2" data-title="user 模式和 system 模式">
+  <span class="tag a"><svg class="i"><use href="#i-users"/></svg>第二章 · 安裝模式</span>
+  <h2 class="a" style="--d:.1s">兩種模式，網站都以你的帳號執行</h2>
+  <div class="body" style="top:170px">
+    <table class="tbl md-tbl a" style="--d:.25s">
+      <thead><tr><th></th><th>user 模式（預設）</th><th>system 模式</th></tr></thead>
+      <tbody class="stg" data-d=".35" data-s=".1">
+        <tr><td>unit 放哪</td><td><code>~/.config/systemd/user/host-service-dashboard.service</code></td><td><code>/etc/systemd/system/host-service-dashboard.service</code></td></tr>
+        <tr><td>誰負責啟動</td><td>你帳號的 user manager</td><td>系統 systemd，unit 裡寫 <code>User=你的帳號</code></td></tr>
+        <tr><td>何時要 sudo</td><td>只有開 linger 那一步</td><td>安裝 unit、systemctl 的必要步驟</td></tr>
+        <tr><td>系統 journal</td><td>看帳號本來的群組權限</td><td>網站程序額外帶 systemd-journal 群組</td></tr>
+        <tr><td>查狀態</td><td><code>systemctl --user status …</code></td><td><code>systemctl status …</code></td></tr>
+      </tbody>
+    </table>
+    <div class="md-lg a" style="--d:1s"><span class="ic k2"><svg class="i"><use href="#i-clock"/></svg></span><div><b>linger：你還沒登入，船長也照樣上班</b><small>user 模式靠它讓 Dashboard 開機就啟動。安裝器會幫你確認 <code>loginctl enable-linger</code>。</small></div></div>
+  </div>
+</section>
+
+<!-- ===================== 2.5 0.0.0.0 與連線網址 ===================== -->
+<style>
+.lan-w{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:30px;height:100%}
+.lan-box{position:relative;border-radius:20px;background:var(--zone);height:100%}
+.lan-host{position:absolute;left:30px;top:30px;bottom:30px;width:250px;border-radius:16px;border:2px solid var(--ink);background:#fff;padding:12px 14px}
+.lan-host h5{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.lan-if{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;background:var(--zone);margin-top:8px;font:500 12.5px "JetBrains Mono",monospace;border:2px solid transparent;transition:border-color .4s,background .4s}
+.lan-if small{margin-left:auto;font:600 11.5px "Outfit",sans-serif;color:var(--muted)}
+.lan-if.lo{border-color:var(--c2);background:var(--c2-bg)}
+[data-step="0"] .lan-if.et{border-color:var(--c2);background:var(--c2-bg)}
+.lan-ls{position:absolute;left:14px;right:14px;bottom:14px;padding:8px 10px;border-radius:10px;background:var(--c2);color:#fff;font:600 13px "JetBrains Mono",monospace;text-align:center}
+.lan-ls span{display:none}
+[data-step="0"] .lan-ls .v0,[data-step="1"] .lan-ls .v1{display:inline}
+.lan-pc{position:absolute;right:30px;top:70px;display:grid;justify-items:center;gap:6px;text-align:center}
+.lan-pc .bx{width:70px;height:70px;border-radius:18px;display:grid;place-items:center;font-size:32px;background:var(--c1-bg);color:var(--c1)}
+.lan-pc b{font-size:14px}.lan-pc small{font:500 12px "JetBrains Mono",monospace;color:var(--muted)}
+.lan-ar{position:absolute;left:282px;right:120px;top:166px;height:3px;background:var(--c2);transition:background .4s}
+.lan-ar::after{content:"";position:absolute;left:-4px;top:-6px;border:7px solid transparent;border-right:10px solid var(--c2);border-left:0}
+[data-step="1"] .lan-ar{background:repeating-linear-gradient(90deg,var(--red) 0 8px,transparent 8px 14px)}
+[data-step="1"] .lan-ar::after{border-right-color:var(--red)}
+.lan-x{position:absolute;left:50%;top:-16px;transform:translateX(-50%);width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;display:none;place-items:center;font-size:18px}
+[data-step="1"] .lan-x{display:grid;animation:pop .5s .3s both}
+.lan-url{position:absolute;right:16px;bottom:30px;left:300px;padding:10px 12px;border-radius:12px;background:#fff;border:1.5px solid var(--line);font:600 13px "JetBrains Mono",monospace;text-align:center}
+.lan-url span{display:none}
+[data-step="0"] .lan-url .v0,[data-step="1"] .lan-url .v1{display:inline}
+</style>
+<section class="slide" data-layer="ch2" data-title="0.0.0.0、連線網址與防火牆" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-globe"/></svg>第二章 · 連線</span>
+  <h2 class="a" style="--d:.1s"><code style="font-size:.8em">0.0.0.0</code> 是「全部都接」，不是要你連的地址</h2>
+  <div class="body" style="top:176px">
+    <div class="lan-w">
+      <div class="lan-box a fade" style="--d:.3s">
+        <div class="lan-host">
+          <h5><svg class="i"><use href="#i-server"/></svg>Dashboard 主機</h5>
+          <div class="lan-if lo">127.0.0.1<small>本機自己</small></div>
+          <div class="lan-if et">192.168.1.10<small>區網</small></div>
+          <div class="lan-ls"><span class="v0">監聽 0.0.0.0:8765</span><span class="v1">監聽 127.0.0.1:8765</span></div>
+        </div>
+        <div class="lan-ar"><span class="lan-x"><svg class="i"><use href="#i-x"/></svg></span></div>
+        <div class="lan-pc"><div class="bx"><svg class="i"><use href="#i-browser"/></svg></div><b>區網裡的另一台電腦</b><small>192.168.1.50</small></div>
+        <div class="lan-url"><span class="v0">打開 http://192.168.1.10:8765/</span><span class="v1">連不到：只有本機能開</span></div>
+      </div>
+      <div class="vs">
+        <div class="note a" style="--d:.5s"><svg class="i"><use href="#i-info"/></svg><span>安裝完成時，安裝器會列出實際能用的區網網址，照著打開就好。按 → 看只監聽 127.0.0.1 時會怎樣。</span></div>
+        <div class="card w a" style="--d:.7s"><h4><span class="ic k4"><svg class="i"><use href="#i-shield"/></svg></span>有開 UFW 防火牆？</h4><p>安裝器不會改防火牆。由管理員只放行可信任的網段：</p></div>
+        <div class="code sm cmd wrap a" style="--d:.9s" data-t="把 192.168.1.0/24 換成你的區網網段"><pre>sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.6 安全底線 ===================== -->
+<style>
+.sf-w{display:grid;grid-template-columns:480px minmax(0,1fr);gap:30px;height:100%}
+.sf-pc{position:relative;border-radius:20px;background:var(--c4-bg);height:100%;padding:20px 22px}
+.sf-card{position:relative;margin:16px auto 0;width:340px;height:200px;border-radius:10px;background:#fff;border:2px solid var(--ink);box-shadow:0 8px 0 rgba(14,28,43,.08);padding:14px 16px;transform:rotate(-3deg)}
+.sf-card .st{position:absolute;right:14px;top:12px;width:44px;height:52px;border:2px dashed var(--c3);border-radius:4px}
+.sf-card p{margin:0 0 8px;font:500 13px "JetBrains Mono",monospace;color:var(--ink)}
+.sf-card .hl2{background:#fff0a8;padding:0 3px}
+.sf-eye{position:absolute;right:34px;bottom:30px;width:56px;height:56px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:28px}
+.slide.play .sf-eye{animation:pop .6s 1s both}
+.sf-ok{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sf-ok .card h4{font-size:17px}
+.sf-ok ul{margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.7}
+</style>
+<section class="slide" data-layer="ch2" data-title="安全底線">
+  <span class="tag a"><svg class="i"><use href="#i-shield"/></svg>第二章 · 安全底線</span>
+  <h2 class="a" style="--d:.1s">它說的是 HTTP：像寄明信片，沿路的人都看得到</h2>
+  <div class="body" style="top:172px">
+    <div class="sf-w">
+      <div class="sf-pc a" style="--d:.25s">
+        <b style="font-size:17px">HTTP 沒有加密</b>
+        <div class="sf-card">
+          <span class="st"></span>
+          <p>POST /api/login</p>
+          <p>password=<span class="hl2">你的密碼</span></p>
+          <p>cookie=<span class="hl2">登入憑證</span></p>
+          <p>服務清單、Log 內容…</p>
+        </div>
+        <span class="sf-eye"><svg class="i"><use href="#i-eye"/></svg></span>
+      </div>
+      <div class="vs">
+        <div class="sf-ok stg" data-d=".4" data-s=".15">
+          <div class="card" style="background:var(--c2-bg)"><h4><svg class="i" style="color:var(--c2)"><use href="#i-ok"/></svg>可以</h4><ul><li>家裡或辦公室的私人區網</li><li>自己架好的 VPN</li><li>正確設定的 HTTPS 反向代理</li></ul></div>
+          <div class="card" style="background:var(--red-bg)"><h4><svg class="i" style="color:var(--red)"><use href="#i-x"/></svg>不要</h4><ul><li>直接放上公開網際網路</li><li>路由器設 Port forwarding</li><li>公共 Wi-Fi、陌生人的共享網路</li></ul></div>
+        </div>
+        <div class="note warn a" style="--d:.8s"><svg class="i"><use href="#i-info"/></svg><span>設了登入密碼不等於有加密。安裝器也不會自動幫你上 HTTPS。</span></div>
+        <div class="nxq a" style="--d:1.1s"><svg class="i"><use href="#i-arrow"/></svg>裝好也登入了，網頁打開之後，要看哪裡？</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 第三章 大標 ===================== -->
+<section class="slide sec" data-layer="ch3" data-title="第三章：日常使用">
+  <div class="field">
+    <small class="a" style="--d:.05s">第三章</small>
+    <h1 class="a" style="--d:.15s">日常使用</h1>
+    <p class="a" style="--d:.25s">五個頁面，各管一件事</p>
+    <div class="art a fade" style="--d:.5s">
+      <svg viewBox="0 0 460 240" width="460" height="240" style="overflow:visible">
+        <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round">
+          <rect x="10" y="10" width="440" height="220" rx="14"/><path d="M10 46h440"/>
+          <rect x="30" y="70" width="120" height="66" rx="10"/><rect x="170" y="70" width="120" height="66" rx="10"/><rect x="310" y="70" width="120" height="66" rx="10"/>
+          <rect x="30" y="152" width="120" height="58" rx="10"/><rect x="170" y="152" width="120" height="58" rx="10"/><rect x="310" y="152" width="120" height="58" rx="10"/>
+        </g>
+        <g fill="rgba(255,255,255,.75)"><rect x="34" y="22" width="56" height="12" rx="6"/><rect x="98" y="22" width="56" height="12" rx="6" fill="rgba(255,255,255,.35)"/><rect x="162" y="22" width="56" height="12" rx="6" fill="rgba(255,255,255,.35)"/><rect x="226" y="22" width="56" height="12" rx="6" fill="rgba(255,255,255,.35)"/><rect x="290" y="22" width="56" height="12" rx="6" fill="rgba(255,255,255,.35)"/></g>
+        <circle cx="50" cy="92" r="6" fill="#6fe0a8"/><circle cx="190" cy="92" r="6" fill="#6fe0a8"/><circle cx="330" cy="92" r="6" fill="#ffd166"/>
+        <circle cx="50" cy="172" r="6" fill="#c8d0d8"/><circle cx="190" cy="172" r="6" fill="#6fe0a8"/>
+        <circle cx="330" cy="172" r="6" fill="#ff7a7a"><animate attributeName="opacity" values="1;.2;1" dur="1.4s" repeatCount="indefinite"/></circle>
+        <g stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linecap="round"><path d="M64 92h66M204 92h66M344 92h66M64 172h66M204 172h66M344 172h66"/></g>
+      </svg>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">登入之後，<br>每天要看哪裡、按哪裡？</h2>
+    <ul class="learn s1-learn stg" data-d=".5" data-s=".07">
+      <li><span><svg class="i"><use href="#i-grid"/></svg></span>五個頁面總覽</li>
+      <li><span><svg class="i"><use href="#i-edit"/></svg></span>Add service：把服務登記進來</li>
+      <li><span><svg class="i"><use href="#i-power"/></svg></span>Services：卡片、篩選、啟停</li>
+      <li><span><svg class="i"><use href="#i-log"/></svg></span>Status 和 Log</li>
+      <li><span><svg class="i"><use href="#i-route"/></svg></span>連通檢查與燈號顏色</li>
+      <li><span><svg class="i"><use href="#i-door"/></svg></span>Open ports 和手動 Port</li>
+      <li><span><svg class="i"><use href="#i-bell"/></svg></span>Live 與鈴鐺追蹤、Overview</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">為什麼</div><div class="done">安裝</div><div class="on">日常使用</div><div>遠端主機</div><div>維運</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 3.1 五個頁面 ===================== -->
+<style>
+.fv-nav{display:flex;gap:6px;padding:8px;border-radius:14px;background:var(--zone);margin-bottom:16px}
+.fv-nav span{flex:1;text-align:center;padding:8px;border-radius:10px;font:600 15px "Outfit",sans-serif;color:var(--muted)}
+.fv-nav span:first-child{background:var(--c3);color:#fff}
+.fv-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.fv-c{border-radius:16px;background:#fff;border:1.5px solid var(--line);padding:20px 16px;min-height:340px}
+.fv-c .ic{margin-bottom:10px}
+.fv-c b{font:700 18px "Outfit",sans-serif;display:block}
+.fv-c em{font-style:normal;font-size:14px;font-weight:700;color:var(--k);display:block;margin:2px 0 8px}
+.fv-c p{margin:0;font-size:15.5px;line-height:1.55;color:var(--muted)}
+</style>
+<section class="slide" data-layer="ch3" data-title="五個頁面總覽">
+  <span class="tag a"><svg class="i"><use href="#i-grid"/></svg>第三章 · 地圖</span>
+  <h2 class="a" style="--d:.1s">頂端五個分頁，各管一件事</h2>
+  <div class="body" style="top:170px">
+    <div class="fv-nav a" style="--d:.2s"><span>Overview</span><span>Services</span><span>Open ports</span><span>Hosts</span><span>Add service</span></div>
+    <div class="fv-g stg" data-d=".35" data-s=".1">
+      <div class="fv-c k3"><span class="ic"><svg class="i"><use href="#i-lighthouse"/></svg></span><b>Overview</b><em>瞭望台</em><p>搜尋全部、需要注意的異常、最愛捷徑、主機和 Port 摘要、追蹤倒數。</p></div>
+      <div class="fv-c k1"><span class="ic"><svg class="i"><use href="#i-ship"/></svg></span><b>Services</b><em>船隊清單</em><p>每個服務一張卡片：篩選、看詳情、啟停、Status、即時 Log。</p></div>
+      <div class="fv-c k2"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span><b>Open ports</b><em>敲門紀錄</em><p>每個記錄的 Port 從 Dashboard 敲門的結果，也能手動加 Port。</p></div>
+      <div class="fv-c k4"><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><b>Hosts</b><em>其他港口</em><p>登記 SSH 遠端主機、拿公鑰、核對指紋、檢查連線（第四章）。</p></div>
+      <div class="fv-c k5"><span class="ic"><svg class="i"><use href="#i-edit"/></svg></span><b>Add service</b><em>登記處</em><p>把現有的 unit 或外部網站加進清單，也能匯入 JSON。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.2 Add service ===================== -->
+<style>
+.as-w{display:grid;grid-template-columns:520px minmax(0,1fr);gap:28px;height:100%}
+.as-f .bd{display:grid;gap:7px}
+.as-r{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px;font-size:13.5px}
+.as-r>span{color:var(--muted);font-weight:600}
+.as-r>div{border:1.5px solid var(--line);border-radius:8px;padding:5px 10px;font:500 13px "JetBrains Mono","Noto Sans TC",monospace;min-height:30px;display:grid}
+.as-r>div>span{grid-area:1/1;opacity:0;transition:opacity .35s}
+[data-step="0"] .as-r .v0,[data-step="1"] .as-r .v1,[data-step="2"] .as-r .v2{opacity:1}
+.as-r .na{color:#aab4c0}
+.as-r.key>div{border-color:var(--c3);background:var(--c3-bg)}
+.as-btn{justify-self:end;margin-top:4px;padding:7px 16px;border-radius:9px;background:var(--c3);color:#fff;font-weight:700;font-size:14px}
+.as-rs{display:grid;gap:12px;align-content:start}
+.as-rs .card{display:none}
+[data-step="0"] .as-rs .r0,[data-step="1"] .as-rs .r1,[data-step="2"] .as-rs .r2{display:block;animation:rise .5s both}
+.as-rs .card h4{font-size:19px}
+.as-rs ul{margin:8px 0 0;padding-left:20px;font-size:15px;line-height:1.7;color:var(--ink)}
+.as-cs{display:flex;gap:8px;flex-wrap:wrap}
+.as-cs .chip{opacity:.4;transition:opacity .3s,border-color .3s}
+[data-step="0"] .as-cs .c0,[data-step="1"] .as-cs .c1,[data-step="2"] .as-cs .c2{opacity:1;border-color:var(--c3);background:var(--c3-bg)}
+</style>
+<section class="slide" data-layer="ch3" data-title="Add service：把服務登記進來" data-steps="2">
+  <span class="tag a"><svg class="i"><use href="#i-edit"/></svg>第三章 · Add service</span>
+  <h2 class="a" style="--d:.1s">登記一個服務：Host 欄決定它是哪一種</h2>
+  <div class="body" style="top:172px">
+    <div class="as-w">
+      <div class="ap as-f a" style="--d:.25s"><div class="tp"><span>Overview</span><span>Services</span><span>Open ports</span><span>Hosts</span><span class="on">Add service</span></div>
+        <div class="bd">
+          <div class="as-r key"><span>Host</span><div><span class="v0">This host</span><span class="v1">External website</span><span class="v2">This host</span></div></div>
+          <div class="as-r"><span>systemd unit</span><div><span class="v0">example-web.service</span><span class="v1 na">（沒有這欄）</span><span class="v2 na">（留白）</span></div></div>
+          <div class="as-r"><span>Scope</span><div><span class="v0">user</span><span class="v1 na">—</span><span class="v2 na">—</span></div></div>
+          <div class="as-r"><span>Name</span><div><span class="v0">Example Web</span><span class="v1">Router admin</span><span class="v2">Example Notes</span></div></div>
+          <div class="as-r"><span>Category</span><div><span class="v0">Websites</span><span class="v1">Network</span><span class="v2">Tools</span></div></div>
+          <div class="as-r"><span>Open URL</span><div><span class="v0">http://192.168.1.10:9000</span><span class="v1">http://192.168.1.1</span><span class="v2 na">（留白）</span></div></div>
+          <div class="as-r"><span>Service port</span><div><span class="v0">9000</span><span class="v1 na">（選填）</span><span class="v2 na">（選填）</span></div></div>
+          <div class="as-r"><span>Check method</span><div><span class="v0">Disabled</span><span class="v1">HTTP / HTTPS</span><span class="v2">Disabled</span></div></div>
+          <span class="as-btn">Add service</span>
+        </div>
+      </div>
+      <div class="as-rs">
+        <div class="as-cs a" style="--d:.4s"><span class="chip c0">① 有 unit</span><span class="chip c1">② 外部網站</span><span class="chip c2">③ 只記名字</span></div>
+        <div class="card r0" style="background:var(--c3-bg)"><h4><span class="ic k3"><svg class="i"><use href="#i-ship"/></svg></span>有 unit：完整功能</h4><ul><li>先<b>唯讀</b>確認這個 unit 真的存在，才會加入</li><li>之後有狀態、啟停、Status、journal</li><li>不會幫你建立、啟動或 enable unit</li></ul></div>
+        <div class="card r1" style="background:var(--c3-bg)"><h4><span class="ic k3"><svg class="i"><use href="#i-globe"/></svg></span>外部網站：只有連結</h4><ul><li>沒有 unit 欄，沒有啟停和 journal</li><li>卡片顯示 <b>Linked</b>，按 Open 在新分頁打開</li><li>可加 HTTP／TCP 連通檢查（下兩頁）</li></ul></div>
+        <div class="card r2" style="background:var(--c3-bg)"><h4><span class="ic k3"><svg class="i"><use href="#i-file"/></svg></span>unit 留白：當備忘</h4><ul><li>有 URL 顯示 <b>Linked</b>，沒有 URL 顯示 <b>Unmanaged</b></li><li>不查 systemd、不提供控制</li><li>之後在 Services 改 URL，狀態會跟著變</li></ul></div>
+        <p class="small a" style="--d:.6s">按 → 切換三種情況。遠端主機的選項要先在 Hosts 登記（第四章）。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.3 Services ===================== -->
+<style>
+.sv-sm{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.sv-sm div{border:1.5px solid var(--line);border-radius:10px;padding:6px 10px}
+.sv-sm small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
+.sv-sm b{font:700 22px "Outfit",sans-serif}
+.sv-fl{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.sv-gd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sv-cd{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.sv-cd b{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.sv-cd small{display:block;color:var(--muted);font:500 11.5px "JetBrains Mono",monospace;margin-top:2px}
+.sv-cd.sel{border-color:var(--c3);box-shadow:0 0 0 2px var(--c3-bg)}
+.sv-dlg{position:absolute;left:300px;top:150px;width:300px;border-radius:14px;background:#fff;border:2px solid var(--ink);padding:14px 16px;box-shadow:0 18px 40px rgba(14,28,43,.25);display:none}
+.on1 .sv-dlg{display:block;animation:pop .45s both}
+.sv-dlg b{font-size:16px}
+.sv-dlg p{margin:6px 0 10px;font-size:13.5px;color:var(--muted)}
+.sv-dlg div{display:flex;gap:8px;justify-content:flex-end}
+.sv-dlg span{padding:5px 12px;border-radius:8px;font-size:13px;font-weight:700;border:1.5px solid var(--line)}
+.sv-dlg span.go{background:var(--c3);color:#fff;border-color:var(--c3)}
+.sv-side{display:grid;gap:12px;align-content:start}
+.sv-side .card{padding:12px 16px}
+.sv-side .card h4{font-size:17px}
+.sv-side .card p{font-size:14.5px}
+</style>
+<section class="slide" data-layer="ch3" data-title="Services：卡片、篩選、啟停" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-ship"/></svg>第三章 · Services</span>
+  <h2 class="a" style="--d:.1s">Services：整支船隊排在一頁</h2>
+  <div class="body" style="top:170px">
+    <div class="cols" style="grid-template-columns:640px minmax(0,1fr);gap:28px">
+      <div class="ap a" style="--d:.25s;position:relative"><div class="tp"><span>Overview</span><span class="on">Services</span><span>Open ports</span><span>Hosts</span><span>Add service</span></div>
+        <div class="bd">
+          <div class="sv-sm"><div><small>Total</small><b>6</b></div><div><small>Running</small><b style="color:#1f8a5c">4</b></div><div><small>Stopped</small><b style="color:#7d8a96">1</b></div><div><small>Failed</small><b style="color:var(--red)">1</b></div><div><small>Connectivity</small><b style="color:#b8860b">0</b></div></div>
+          <div class="sv-fl"><span class="chip">All hosts</span><span class="chip">All statuses</span><span class="chip">All categories</span><span class="chip">User</span><span class="chip">System</span><span class="chip">☆ Favorites</span></div>
+          <div class="sv-gd">
+            <div class="sv-cd"><b><span class="dot"></span>Example Web</b><small>This host · user</small></div>
+            <div class="sv-cd sel"><b><span class="dot"></span>Example API</b><small>This host · user</small></div>
+            <div class="sv-cd"><b><span class="dot st"></span>Example Worker</b><small>This host · system</small></div>
+            <div class="sv-cd"><b><span class="dot"></span>Example DB</b><small>192.168.1.20 · system</small></div>
+            <div class="sv-cd"><b><span class="dot fl"></span>Example Bot</b><small>192.168.1.20 · user</small></div>
+            <div class="sv-cd"><b><span class="dot"></span>Example Backup</b><small>192.168.1.20 · user</small></div>
+          </div>
+        </div>
+        <div class="sv-dlg"><b>Restart Example API?</b><p>服務會短暫中斷。</p><div><span>Cancel</span><span class="go">Restart</span></div></div>
+      </div>
+      <div class="sv-side stg" data-d=".45" data-s=".12">
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-hash"/></svg></span>上排數字可以點</h4><p>點 Failed 就只列出出錯的；Connectivity 是另外統計的連通異常。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-search"/></svg></span>篩選</h4><p>依主機、狀態、分類，或只看 User、System、最愛。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-power"/></svg></span>啟停前一定先確認</h4><p>按 → 看確認視窗。結果用提示訊息顯示。停掉 Dashboard 自己會短暫斷線。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.4 Status 和 Log ===================== -->
+<style>
+.lg-w{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px}
+.lg-dr{border-radius:16px;background:#fff;border:2px solid var(--ink);overflow:hidden}
+.lg-dr header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1.5px solid var(--line)}
+.lg-dr header b{font-size:16px}
+.lg-dr header .chip{margin-left:auto}
+.lg-tb{display:flex;gap:6px;padding:8px 14px;background:var(--zone);flex-wrap:wrap}
+.lg-tb .chip{background:#fff}
+.lg-tb .chip.on{background:var(--c3);color:#fff;border-color:var(--c3)}
+.lg-tb .chip.ps{transition:background .3s,color .3s}
+.on1 .lg-tb .chip.ps{background:var(--c4);color:#fff;border-color:var(--c4)}
+.lg-out{height:250px;background:#0f1d2c;color:#d8e4ee;font:12.5px/1.7 "JetBrains Mono",monospace;padding:10px 14px;overflow:hidden}
+.lg-out span{display:block;white-space:nowrap}
+.lg-out .er{color:#ff9a9a}
+.lg-new{display:block}
+.slide.play .lg-new{animation:rise .4s both}
+.on1 .lg-new{display:none}
+.lg-pz{display:none;color:#ffd27a}
+.on1 .lg-pz{display:block;animation:fade .4s both}
+.lg-sd{display:grid;gap:10px;align-content:start}
+.lg-sd .card{padding:12px 16px}
+.lg-sd .card h4{font-size:16.5px}
+.lg-sd .card p{font-size:14px}
+</style>
+<section class="slide" data-layer="ch3" data-title="Status 和 Log" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-log"/></svg>第三章 · 服務詳情</span>
+  <h2 class="a" style="--d:.1s">點開卡片：Status 看現在，Log 看經過</h2>
+  <div class="body" style="top:170px">
+    <div class="lg-w">
+      <div class="lg-dr a" style="--d:.25s">
+        <header><span class="dot"></span><b>Example API</b><span class="chip">Running · since 09:12</span></header>
+        <div class="lg-tb"><span class="chip">Status</span><span class="chip on">Log</span><span class="chip">Search…</span><span class="chip">Severity</span><span class="chip">Copy 5／10／20</span><span class="chip ps">Pause</span></div>
+        <div class="lg-out">
+          <span>12:00:01 example-api: started</span>
+          <span>12:00:14 example-api: GET /items 200</span>
+          <span>12:00:15 example-api: GET /items/3 200</span>
+          <span class="er">12:00:21 example-api: ERROR upstream timeout</span>
+          <span>12:00:22 example-api: retrying</span>
+          <span class="lg-new" style="animation-delay:1s">12:00:23 example-api: GET /items 200</span>
+          <span class="lg-new" style="animation-delay:1.8s">12:00:25 example-api: GET /health 200</span>
+          <span class="lg-new" style="animation-delay:2.6s">12:00:27 example-api: GET /items 200</span>
+          <span class="lg-pz">── 已暫停：不再接收新訊息，背後的追蹤程序也會停掉 ──</span>
+        </div>
+      </div>
+      <div class="lg-sd stg" data-d=".45" data-s=".12">
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-info"/></svg></span>Status</h4><p>就是 <code>systemctl status</code> 的輸出：啟動時間、最近幾行訊息。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-zap"/></svg></span>Log 自動即時追蹤</h4><p>打開詳情就開始，新訊息一行行冒出來，不受頂端 Live 開關影響。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-stop"/></svg></span>Pause</h4><p>按 → 看暫停。關閉詳情、登出也會停止追蹤。</p></div>
+        <p class="small">只有登記了 unit 的服務才有 Status 和 Log。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.5 連通檢查 ===================== -->
+<style>
+.ck .tb-w{grid-template-columns:280px minmax(0,1fr)}
+.ck-fl{margin-top:24px}
+.ck-cd{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}
+.ck-cd div{border-radius:12px;padding:16px 10px;text-align:center;font:600 14px "JetBrains Mono",monospace;background:#fff;border:1.5px solid var(--line)}
+.ck-cd small{display:block;font:600 12px "Outfit","Noto Sans TC",sans-serif;margin-top:2px}
+.ck-ok{color:#1f8a5c}.ck-ng{color:var(--muted)}
+.ck-no{display:grid;gap:10px;margin-top:22px;font-size:16.5px}
+.ck-no div{display:flex;gap:8px;align-items:flex-start}
+.ck-no svg{color:var(--c);margin-top:4px}
+</style>
+<section class="slide ck" data-layer="ch3" data-title="連通檢查：Disabled、HTTP、TCP" data-steps="2">
+  <span class="tag a"><svg class="i"><use href="#i-route"/></svg>第三章 · 連通檢查</span>
+  <h2 class="a" style="--d:.1s">替任何服務加一道「連得到嗎？」的檢查</h2>
+  <div class="body" style="top:172px">
+    <div class="tb-w">
+      <div class="tb-tabs stg" data-d=".25" data-s=".06">
+        <button data-go="0"><span class="ic"><svg class="i"><use href="#i-x"/></svg></span>Disabled</button>
+        <button data-go="1"><span class="ic"><svg class="i"><use href="#i-globe"/></svg></span>HTTP / HTTPS</button>
+        <button data-go="2"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span>TCP</button>
+        <p class="small" style="margin:4px 2px 0">在新增或編輯服務時設定 Check method。有 unit 的服務也能加。</p>
+      </div>
+      <div class="tb-pw a fade" style="--d:.4s">
+        <div class="tb-p tb-p0"><h3>Disabled（預設）</h3><p>不發任何網路請求，只提供 Open 按鈕。舊的服務更新後也維持這樣。</p>
+          <div class="ck-no"><div><svg class="i"><use href="#i-info"/></svg>就算填了 Service port，也不會自動去敲那扇門</div><div><svg class="i"><use href="#i-info"/></svg>沒有 unit 的服務維持 Linked／Unmanaged</div></div>
+        </div>
+        <div class="tb-p tb-p1"><h3>HTTP / HTTPS</h3><p>從 Dashboard 主機對 Open URL 發一個 GET，只看回應標頭。</p>
+          <div class="ck-cd"><div class="ck-ok">2xx<small>Running</small></div><div class="ck-ok">3xx<small>Running</small></div><div class="ck-ok">401 / 403<small>Running（有人在）</small></div><div class="ck-ng">其他／失敗<small>Stopped</small></div></div>
+          <div class="ck-no"><div><svg class="i"><use href="#i-check"/></svg>不自動跟著轉址走</div><div><svg class="i"><use href="#i-check"/></svg>不帶你的登入 cookie</div><div><svg class="i"><use href="#i-check"/></svg>HTTPS 憑證有錯就算失敗，不會略過驗證</div></div>
+        </div>
+        <div class="tb-p tb-p2"><h3>TCP</h3><p>直接去敲指定的主機和 Port，連得上就算 Running。</p>
+          <div class="fl ck-fl">
+            <div class="nd k3"><div class="bx sq"><svg class="i"><use href="#i-lighthouse"/></svg></div><b>Dashboard</b></div>
+            <div class="ar" style="--dot:var(--c3);--dd:.3s"><b>TCP host : port</b><i></i></div>
+            <div class="nd k2"><div class="bx sq"><svg class="i"><use href="#i-door"/></svg></div><b>目標</b><small>留白就從 Open URL 推算</small></div>
+          </div>
+          <div class="ck-no"><div><svg class="i"><use href="#i-info"/></svg>URL 沒寫 Port 時：HTTP 用 80、HTTPS 用 443</div><div><svg class="i"><use href="#i-alert"/></svg>連得上不代表網頁功能正常</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.6 燈號顏色 ===================== -->
+<style>
+.lt-w{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:30px;height:100%}
+.lt-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:stretch;height:100%}
+.lt-c{border-radius:16px;background:#fff;border:2px solid var(--line);padding:22px 20px;opacity:.35;transition:opacity .35s,border-color .35s,transform .35s}
+[data-step="0"] .lt-c.c0,[data-step="1"] .lt-c.c1,[data-step="2"] .lt-c.c2,[data-step="3"] .lt-c.c3{opacity:1;border-color:var(--ink);transform:translateY(-3px)}
+.lt-c b{display:flex;align-items:center;gap:12px;font-size:21px}
+.lt-c small{display:block;font-size:15px;color:var(--muted);margin-top:10px}
+.lt-c .bg{display:inline-flex;align-items:center;gap:4px;margin-top:12px;font:700 13px "Outfit",sans-serif;color:#7a5a00;background:#fff3c4;border-radius:999px;padding:2px 8px}
+.lt-big .dot{width:34px;height:34px}
+.lt-c{display:flex;flex-direction:column;align-items:flex-start}
+.lt-mk{margin-top:auto;align-self:stretch;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font:600 14.5px "Outfit","Noto Sans TC",sans-serif;display:flex;align-items:center;gap:8px;background:var(--zone)}
+.lt-mk em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--muted)}
+.lt-mk i{font-style:normal;font-size:11.5px;font-weight:700;color:#7a5a00;background:#fff3c4;border-radius:999px;padding:1px 7px}
+.lt-ex{border-radius:18px;background:var(--zone);padding:22px 24px;position:relative;height:100%}
+.lt-ex>div{display:none}
+[data-step="0"] .lt-ex .e0,[data-step="1"] .lt-ex .e1,[data-step="2"] .lt-ex .e2,[data-step="3"] .lt-ex .e3{display:block;animation:fade .4s both}
+.lt-ex h3{font-size:22px;display:flex;align-items:center;gap:10px}
+.lt-ex p{font-size:18px;line-height:1.65;margin:14px 0 0}
+.lt-ex .note{margin-top:14px;font-size:14.5px}
+</style>
+<section class="slide" data-layer="ch3" data-title="燈號顏色規則" data-steps="3">
+  <span class="tag a"><svg class="i"><use href="#i-eye"/></svg>第三章 · 燈號</span>
+  <h2 class="a" style="--d:.1s">一盞主燈只能有一個顏色，誰先說話？</h2>
+  <div class="body" style="top:172px">
+    <div class="lt-w">
+      <div class="lt-cards stg" data-d=".3" data-s=".1">
+        <div class="lt-c c0"><b class="lt-big"><span class="dot fl"></span>紅：Failed</b><small>systemd 說 failed</small><div class="lt-mk"><span class="dot fl"></span>Example Bot<em>Failed</em></div></div>
+        <div class="lt-c c1"><b class="lt-big"><span class="dot yw"></span>黃：連不到</b><small>systemd running，但連通檢查失敗</small><div class="lt-mk"><span class="dot yw"></span>Example Web<em>Running · HTTP 失敗</em></div></div>
+        <div class="lt-c c2"><b class="lt-big"><span class="dot st"></span>灰：Stopped</b><small>systemd 說停著</small><span class="bg"><svg class="i"><use href="#i-alert"/></svg>連通異常</span><div class="lt-mk"><span class="dot st"></span>Example Worker<i>連通異常</i><em>Stopped</em></div></div>
+        <div class="lt-c c3"><b class="lt-big"><span class="dot yw"></span>黃：網站連不到</b><small>沒有 unit 的服務，檢查失敗</small><div class="lt-mk"><span class="dot yw"></span>Router admin<em>Stopped · 逾時</em></div></div>
+      </div>
+      <div class="lt-ex a" style="--d:.5s">
+        <div class="e0"><h3><span class="dot fl" style="width:18px;height:18px"></span>紅燈最優先</h3><p>只要 systemd 回報 Failed，就是紅燈，不管連不連得到。這艘船已經出事了。</p></div>
+        <div class="e1"><h3><span class="dot yw" style="width:18px;height:18px"></span>跑著卻連不到</h3><p>船長說船在開，但敲門沒人應。程式可能卡住、Port 改了，或防火牆擋住。</p><div class="note warn"><svg class="i"><use href="#i-info"/></svg><span>Services 上方的黃色 <b>Connectivity issues</b> 數字，點下去就篩出這些。</span></div></div>
+        <div class="e2"><h3><span class="dot st" style="width:18px;height:18px"></span>灰燈加黃色小標</h3><p>停著的船本來就連不到，主燈維持灰色，另外掛一個黃色「連通異常」小標提醒你。Failed 的也一樣會掛。</p></div>
+        <div class="e3"><h3><span class="dot yw" style="width:18px;height:18px"></span>沒有 unit 時</h3><p>外部網站沒有 systemd 可問，連通檢查就是唯一的依據：失敗顯示黃燈。</p><div class="note"><svg class="i"><use href="#i-info"/></svg><span>沒開連通檢查的服務，不會因為記了 Port 就被算成異常。</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.7 Open ports ===================== -->
+<style>
+.op-w{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px}
+.op-t{width:100%;border-collapse:collapse;font-size:14.5px}
+.op-t th{text-align:left;font-size:12px;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--line)}
+.op-t td{padding:12px 8px;border-bottom:1px solid var(--line)}
+.op-t td:nth-child(2),.op-t td:nth-child(3){font-family:"JetBrains Mono",monospace;font-size:12.5px}
+.op-t .src{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+.op-t .sv{background:var(--c1-bg);color:var(--c1)}.op-t .mn{background:var(--c3-bg);color:var(--c3)}
+.op-t tr.hl td{background:var(--c3-bg)}
+.op-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.op-hd b{font-size:15px}
+.op-hd span{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:8px;background:var(--c3);color:#fff}
+.op-sd{display:grid;gap:10px;align-content:start}
+.op-sd .card{padding:12px 16px}
+.op-sd .card h4{font-size:16.5px}
+.op-sd .card p{font-size:14px}
+</style>
+<section class="slide" data-layer="ch3" data-title="Open ports 和手動 Port">
+  <span class="tag a"><svg class="i"><use href="#i-door"/></svg>第三章 · Open ports</span>
+  <h2 class="a" style="--d:.1s">Open ports：所有記下來的門，一次敲一輪</h2>
+  <div class="body" style="top:170px">
+    <div class="op-w">
+      <div class="ap a" style="--d:.25s"><div class="tp"><span>Overview</span><span>Services</span><span class="on">Open ports</span><span>Hosts</span><span>Add service</span></div>
+        <div class="bd">
+          <div class="op-hd"><b>TCP ports · checked 12:30:05</b><span>+ Add port</span></div>
+          <table class="op-t"><thead><tr><th>名稱</th><th>主機</th><th>Port</th><th>結果</th><th>來源</th></tr></thead>
+            <tbody class="stg" data-d=".5" data-s=".12">
+              <tr><td>Example Web</td><td>This host</td><td>9000</td><td><span class="dot"></span> Open</td><td><span class="src sv">Service</span></td></tr>
+              <tr><td>Example DB</td><td>192.168.1.20</td><td>5432</td><td><span class="dot"></span> Open</td><td><span class="src sv">Service</span></td></tr>
+              <tr><td>Example Bot</td><td>192.168.1.20</td><td>8080</td><td><span class="dot st"></span> Unreachable</td><td><span class="src sv">Service</span></td></tr>
+              <tr class="hl"><td>Printer</td><td>192.168.1.40</td><td>631</td><td><span class="dot"></span> Open</td><td><span class="src mn">Manual</span></td></tr>
+            </tbody></table>
+        </div>
+      </div>
+      <div class="op-sd stg" data-d=".6" data-s=".12">
+        <div class="card"><h4><span class="ic k1"><svg class="i"><use href="#i-ship"/></svg></span>來自 Services 的 Port</h4><p>這裡只能看。右上角 <b>View service</b> 會跳到該服務；要改或取消，回 Services 編輯。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-edit"/></svg></span>手動 Port</h4><p>用 Add port 記一扇沒有登記服務的門，例如印表機，可直接修改、刪除。</p></div>
+        <div class="card"><h4><span class="ic kg"><svg class="i"><use href="#i-info"/></svg></span>它不掃描</h4><p>Port 數字是你記的，不會用 <code>ss</code> 去掃主機上有哪些門。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.8 Live 與鈴鐺 ===================== -->
+<style>
+.lv-w{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.lv-c{border-radius:18px;padding:20px 20px;min-height:300px;background:var(--zone);border:2px solid transparent;opacity:.4;transition:opacity .35s,border-color .35s,background .35s}
+[data-step="0"] .lv-c.c0,[data-step="1"] .lv-c.c1,[data-step="2"] .lv-c.c2{opacity:1;border-color:var(--k);background:var(--kb)}
+.lv-c h3{font-size:20px;display:flex;align-items:center;gap:10px}
+.lv-c p{font-size:16px;margin:12px 0 0;color:var(--ink);line-height:1.55}
+.lv-tl{position:relative;height:64px;margin-top:22px;border-radius:12px;background:#fff}
+.lv-tl::before{content:"";position:absolute;left:12px;right:12px;top:27px;height:2px;background:var(--line)}
+.lv-tl i{position:absolute;top:20px;width:16px;height:16px;border-radius:50%;background:var(--k);margin-left:-8px}
+.slide.play[data-step="1"] .lv-c.c1 .lv-tl i,.slide.play[data-step="2"] .lv-c.c2 .lv-tl i{animation:pulse 1.2s 1 both}
+.lv-tl small{position:absolute;bottom:2px;font-size:11px;color:var(--muted);transform:translateX(-50%)}
+.lv-why{margin-top:16px}
+</style>
+<section class="slide" data-layer="ch3" data-title="Live 與鈴鐺追蹤" data-steps="2">
+  <span class="tag a"><svg class="i"><use href="#i-bell"/></svg>第三章 · 刷新方式</span>
+  <h2 class="a" style="--d:.1s">它不會一直偷偷刷新，要多常看由你決定</h2>
+  <div class="body" style="top:172px">
+    <div class="lv-w stg" data-d=".3" data-s=".12">
+      <div class="lv-c c0 kg"><h3><span class="ic kg"><svg class="i"><use href="#i-refresh"/></svg></span>Not live（預設）</h3><p>登入、切頁、按 Refresh、改篩選時查一次；點選某個服務就查那一項。</p>
+        <div class="lv-tl"><i style="left:12%"></i><i style="left:55%"></i><small style="left:12%">登入</small><small style="left:55%">Refresh</small></div></div>
+      <div class="lv-c c1 k3"><h3><span class="ic k3"><svg class="i"><use href="#i-zap"/></svg></span>Live</h3><p>按頂端 Not live 切成 Live：每 3 秒只查<b>目前選取</b>的那一項。換選取或離開頁面就停。</p>
+        <div class="lv-tl"><i style="left:10%"></i><i style="left:30%"></i><i style="left:50%"></i><i style="left:70%"></i><i style="left:90%"></i><small style="left:10%">0s</small><small style="left:30%">3s</small><small style="left:50%">6s</small><small style="left:70%">9s</small><small style="left:90%">12s</small></div></div>
+      <div class="lv-c c2 k1"><h3><span class="ic k1"><svg class="i"><use href="#i-bell"/></svg></span>藍色鈴鐺</h3><p>在服務或 Port 詳情按鈴鐺，選 5／10／20 分鐘或 1 小時，期間每 5 秒查一次，Overview 顯示倒數。</p>
+        <div class="lv-tl"><i style="left:8%"></i><i style="left:24%"></i><i style="left:40%"></i><i style="left:56%"></i><i style="left:72%"></i><small style="left:8%">開始</small><small style="left:88%">到期自動停</small></div></div>
+    </div>
+    <div class="note lv-why a" style="--d:.9s"><svg class="i"><use href="#i-info"/></svg><span>為什麼不全站自動刷新？每查一次遠端主機都要走一趟 SSH，主機一多就很重。只查你正在看的，就夠用。按 → 逐一看三種。</span></div>
+    <p class="small a" style="--d:1s;margin-top:8px">鈴鐺的到期時間記在瀏覽器裡：關掉網頁就停，重新打開會依原到期時間接續。</p>
+  </div>
+</section>
+
+<!-- ===================== 3.9 Overview ===================== -->
+<style>
+.ov-w{display:grid;grid-template-columns:600px minmax(0,1fr);gap:28px}
+.ov-m .bd{display:grid;gap:10px}
+.ov-sr{border:1.5px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.ov-at{border-radius:12px;border:1.5px solid #f1c9c9;background:#fff8f7;padding:10px 12px}
+.ov-at h5{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}
+.ov-at h5 em{font-style:normal;font-size:12px;background:var(--red);color:#fff;border-radius:999px;padding:0 8px}
+.ov-ai{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 8px;border-radius:8px;background:#fff;margin-top:5px;border:1.5px solid transparent}
+.ov-ai small{margin-left:auto;color:var(--muted);font-size:11.5px}
+.slide.play .ov-ai.go{animation:ov-hi 1.4s ease-in-out 1.2s 1 both}
+@keyframes ov-hi{40%{border-color:var(--c3);box-shadow:0 0 0 4px var(--c3-bg)}100%{border-color:var(--c3)}}
+.ov-rw{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ov-bx{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.ov-bx b{display:block;font-size:13.5px;margin-bottom:4px}
+.ov-sd{display:grid;gap:10px;align-content:start}
+.ov-sd .card{padding:12px 16px}
+.ov-sd .card h4{font-size:16.5px}
+.ov-sd .card p{font-size:14px}
+</style>
+<section class="slide" data-layer="ch3" data-title="Overview：需要注意與最愛">
+  <span class="tag a"><svg class="i"><use href="#i-lighthouse"/></svg>第三章 · Overview</span>
+  <h2 class="a" style="--d:.1s">Overview：每天打開先看這一頁</h2>
+  <div class="body" style="top:170px">
+    <div class="ov-w">
+      <div class="ap ov-m a" style="--d:.25s"><div class="tp"><span class="on">Overview</span><span>Services</span><span>Open ports</span><span>Hosts</span><span>Add service</span></div>
+        <div class="bd">
+          <div class="ov-sr"><svg class="i"><use href="#i-search"/></svg>搜尋服務、主機、Port…</div>
+          <div class="ov-at"><h5><svg class="i" style="color:var(--red)"><use href="#i-alert"/></svg>Needs attention <em>2</em></h5>
+            <div class="ov-ai go"><span class="dot fl"></span>Example Bot · Failed<small>→ 開啟服務詳情</small></div>
+            <div class="ov-ai"><span class="dot yw"></span>Example Web · 連通異常<small>→ 開啟服務詳情</small></div>
+          </div>
+          <div class="ov-rw">
+            <div class="ov-bx"><b>☆ Favorites</b>Example Web · Example DB</div>
+            <div class="ov-bx"><b><svg class="i"><use href="#i-bell"/></svg> Tracking</b>Example API · 剩 08:42</div>
+            <div class="ov-bx"><b>Hosts</b>This host · 192.168.1.20</div>
+            <div class="ov-bx"><b>TCP ports</b>3 Open · 1 Unreachable</div>
+          </div>
+        </div>
+      </div>
+      <div class="ov-sd stg" data-d=".45" data-s=".12">
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-alert"/></svg></span>Needs attention</h4><p>出錯和連通異常集中在這裡。點一下直接打開那個服務的詳情，同一個服務的多個提醒會合併。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-heart"/></svg></span>最愛</h4><p>常用的服務在 Services 勾成最愛，這裡就有捷徑。</p></div>
+        <div class="card"><h4><span class="ic k3"><svg class="i"><use href="#i-clock"/></svg></span>追蹤倒數</h4><p>鈴鐺開著的項目和剩下的時間。</p></div>
+        <div class="nxq"><svg class="i"><use href="#i-arrow"/></svg>其他主機上的服務，也想一起管？</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 第四章 大標 ===================== -->
+<section class="slide sec" data-layer="ch4" data-title="第四章：管理遠端主機">
+  <div class="field">
+    <small class="a" style="--d:.05s">第四章</small>
+    <h1 class="a" style="--d:.15s">管理<br>遠端主機</h1>
+    <p class="a" style="--d:.25s">用一把專用鑰匙，安全地登上別的港口</p>
+    <div class="art a fade" style="--d:.5s">
+      <svg viewBox="0 0 460 240" width="460" height="240" style="overflow:visible">
+        <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="10" y="70" width="120" height="100" rx="14"/><path d="M50 120a14 14 0 1 0 28 0 14 14 0 0 0-28 0zM78 120h30M100 120v12"/>
+          <rect x="330" y="70" width="120" height="100" rx="14"/><path d="M372 128h36v26h-36zM378 128v-10a12 12 0 0 1 24 0v10"/>
+        </g>
+        <g fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5" stroke-dasharray="7 6"><path id="s4-a" d="M138 120 L322 120"/></g>
+        <text x="230" y="106" fill="rgba(255,255,255,.8)" font-size="15" font-family="Outfit" text-anchor="middle">SSH</text>
+        <circle r="7" fill="#fff"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#s4-a"/></animateMotion></circle>
+        <text x="70" y="200" fill="rgba(255,255,255,.75)" font-size="14" text-anchor="middle">Dashboard</text>
+        <text x="390" y="200" fill="rgba(255,255,255,.75)" font-size="14" text-anchor="middle">遠端主機</text>
+      </svg>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">怎麼讓 Dashboard 登上別台，<br>又不交出萬用鑰匙？</h2>
+    <ul class="learn s1-learn stg" data-d=".5" data-s=".08">
+      <li><span><svg class="i"><use href="#i-key"/></svg></span>公鑰和私鑰：通行證比喻</li>
+      <li><span><svg class="i"><use href="#i-file"/></svg></span>把公鑰放進 authorized_keys</li>
+      <li><span><svg class="i"><use href="#i-fingerprint"/></svg></span>核對主機指紋，防冒充</li>
+      <li><span><svg class="i"><use href="#i-ok"/></svg></span>Check connection 與日誌權限</li>
+      <li><span><svg class="i"><use href="#i-lock"/></svg></span>精確 sudoers：一個 unit 一條規則</li>
+      <li><span><svg class="i"><use href="#i-term"/></svg></span>它在遠端到底執行了什麼</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">為什麼</div><div class="done">安裝</div><div class="done">日常使用</div><div class="on">遠端主機</div><div>維運</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 4.1 金鑰比喻 ===================== -->
+<style>
+.ky-sc{position:relative;height:370px;border-radius:20px;background:var(--zone)}
+.ky-sd{position:absolute;top:24px;bottom:24px;width:300px;border-radius:16px;background:#fff;border:2px solid var(--ink);padding:14px 16px}
+.ky-sd h5{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.ky-sd h5 small{margin-left:auto;font:500 12px "JetBrains Mono",monospace;color:var(--muted)}
+.ky-it{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border-radius:12px}
+.ky-it .ic{width:48px;height:48px;font-size:24px}
+.ky-it b{display:block;font-size:16px}.ky-it small{font-size:13px;color:var(--muted);line-height:1.4;display:block}
+.ky-mv{position:absolute;left:340px;top:120px;width:300px;height:3px;background:repeating-linear-gradient(90deg,var(--c4) 0 8px,transparent 8px 14px)}
+.ky-cp{position:absolute;left:400px;top:76px;width:180px;padding:6px 10px;border-radius:10px;background:var(--c4-bg);border:1.5px solid var(--c4);font-size:13px;font-weight:600;text-align:center;opacity:0}
+.slide.play .ky-cp{animation:ky-go 3s ease-in-out .8s infinite}
+@keyframes ky-go{0%{transform:translateX(-60px);opacity:0}15%{opacity:1}75%{opacity:1}100%{transform:translateX(70px);opacity:0}}
+.ky-hs{position:absolute;left:340px;right:340px;bottom:40px;text-align:center;font-size:14.5px;color:var(--muted);display:none}
+.on1 .ky-hs{display:block;animation:rise .5s both}
+.ky-ok{display:none}
+.on1 .ky-ok{display:inline-flex;animation:pop .5s .4s both}
+</style>
+<section class="slide" data-layer="ch4" data-title="公鑰和私鑰：通行證比喻" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-key"/></svg>第四章 · 金鑰</span>
+  <h2 class="a" style="--d:.1s">私鑰是正本，永遠留在家；公鑰是影本，拿去登記</h2>
+  <div class="body" style="top:176px">
+    <div class="ky-sc a fade" style="--d:.25s">
+      <div class="ky-sd" style="left:24px">
+        <h5><svg class="i"><use href="#i-lighthouse"/></svg>Dashboard 主機<small>data/ssh/</small></h5>
+        <div class="ky-it" style="background:var(--red-bg)"><span class="ic kr"><svg class="i"><use href="#i-key"/></svg></span><div><b>私鑰 dashboard_ed25519</b><small>只給 Dashboard 用，沒有任何下載 API</small></div></div>
+        <div class="ky-it" style="background:var(--c4-bg)"><span class="ic k4"><svg class="i"><use href="#i-copy"/></svg></span><div><b>公鑰 .pub</b><small>Hosts 頁可以 Copy key 或 Download .pub</small></div></div>
+      </div>
+      <div class="ky-mv"></div><div class="ky-cp">公鑰影本 → 交給遠端</div>
+      <div class="ky-sd" style="right:24px">
+        <h5><svg class="i"><use href="#i-server"/></svg>遠端主機<small>192.168.1.20</small></h5>
+        <div class="ky-it" style="background:var(--zone)"><span class="ic kg"><svg class="i"><use href="#i-file"/></svg></span><div><b>~/.ssh/authorized_keys</b><small>登記處：列在這裡的公鑰才放行</small></div></div>
+        <div class="ky-it" style="background:var(--c2-bg)"><span class="ic k2"><svg class="i"><use href="#i-user"/></svg></span><div><b>dashboard 帳號</b><small>專用的一般帳號，不接受 root</small></div></div>
+        <span class="chip ky-ok" style="margin-top:12px;background:var(--c2-bg);border-color:var(--c2);color:var(--c2)"><svg class="i"><use href="#i-check"/></svg>比對成功，放行</span>
+      </div>
+      <p class="ky-hs">連線時，遠端拿登記的影本，驗證對方手上真的有正本。<br>正本從頭到尾沒離開 Dashboard。</p>
+    </div>
+    <p class="small a" style="--d:.6s;margin-top:12px">私鑰沒有密碼保護，方便常駐程式自動使用，所以 <code>data/</code> 的備份必須私密保管。按 → 看連線時發生什麼。</p>
+  </div>
+</section>
+
+<!-- ===================== 4.2 部署公鑰 ===================== -->
+<style>
+.dp-w{display:grid;grid-template-columns:400px minmax(0,1fr);gap:28px}
+.dp-st{display:grid;gap:12px;align-content:start}
+.dp-st>div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start}
+.dp-st b{font-size:18px;display:block}
+.dp-st small{font-size:15px;color:var(--muted);display:block;line-height:1.5}
+.dp-r{display:grid;gap:12px;align-content:start}
+</style>
+<section class="slide" data-layer="ch4" data-title="把公鑰放進 authorized_keys">
+  <span class="tag a"><svg class="i"><use href="#i-file"/></svg>第四章 · 部署公鑰</span>
+  <h2 class="a" style="--d:.1s">把公鑰影本，登記到遠端帳號</h2>
+  <div class="body" style="top:170px">
+    <div class="dp-w">
+      <div class="dp-st stg" data-d=".25" data-s=".12">
+        <div><span class="num">1</span><div><b>在 Dashboard 拿公鑰</b><small>Hosts 頁 → 第一次先按 Generate key → Copy key。</small></div></div>
+        <div><span class="num">2</span><div><b>登入遠端，用預定的 SSH 帳號</b><small>例如 <code>dashboard</code>，一般帳號就好。</small></div></div>
+        <div><span class="num">3</span><div><b>執行右邊的指令</b><small>建立資料夾、設好權限，用 vim 把公鑰貼在檔案<b>最後面</b>，別覆蓋原有內容。</small></div></div>
+        <div><span class="num">4</span><div><b>不要複製私鑰</b><small>私鑰、密碼都不要寫進 repository。</small></div></div>
+      </div>
+      <div class="dp-r">
+        <div class="code sm cmd a" style="--d:.4s" data-t="在遠端主機、以 dashboard 帳號執行"><pre>install -d -m 700 "$HOME/.ssh"
+touch "$HOME/.ssh/authorized_keys"
+chmod 600 "$HOME/.ssh/authorized_keys"
+vim "$HOME/.ssh/authorized_keys"</pre></div>
+        <div class="code out sm a" style="--d:.6s" data-t="authorized_keys 裡新增的一行（示意，金鑰內容以網頁上的為準）"><pre><span class="hp">restrict</span> ssh-ed25519 AAAAC3Nz…<span class="hv">（很長一串）</span>… host-service-dashboard</pre></div>
+        <div class="note a" style="--d:.8s"><svg class="i"><use href="#i-info"/></svg><span>行首加 <code>restrict </code>（含空格）可關掉終端機、轉送等功能，但這個帳號本身有權限的指令仍然能執行，所以要用專用的一般帳號。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4.3 核對指紋 ===================== -->
+<style>
+.fp-w{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:28px;height:100%}
+.fp-cmp{position:relative;border-radius:20px;background:var(--zone);padding:18px 22px;height:100%}
+.fp-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;margin-top:14px}
+.fp-row>b{font-size:15px;display:flex;align-items:center;gap:8px}
+.fp-v{font:600 13.5px "JetBrains Mono",monospace;padding:10px 12px;border-radius:10px;background:#fff;border:2px solid var(--line);display:grid}
+.fp-v span{grid-area:1/1;opacity:0;transition:opacity .35s}
+[data-step="0"] .fp-v .v0,[data-step="1"] .fp-v .v1{opacity:1}
+.fp-v .ms{color:var(--red)}
+.fp-res{margin-top:20px;padding:14px 16px;border-radius:14px;display:none;align-items:center;gap:12px;font-size:16px;font-weight:600}
+.fp-res svg{font-size:26px}
+[data-step="0"] .fp-res.r0{display:flex;background:var(--c2-bg);color:var(--c2);animation:pop .5s .3s both}
+[data-step="1"] .fp-res.r1{display:flex;background:var(--red-bg);color:var(--red);animation:pop .5s .3s both}
+.fp-res span{color:var(--ink);font-weight:500;font-size:15px}
+.fp-r{display:grid;gap:12px;align-content:start}
+</style>
+<section class="slide" data-layer="ch4" data-title="核對主機指紋" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-fingerprint"/></svg>第四章 · 指紋</span>
+  <h2 class="a" style="--d:.1s">靠岸前先驗明正身：核對主機指紋</h2>
+  <p class="lead a" style="--d:.2s">網頁掃描得到對方的指紋，但掃描本身不能證明「對方就是那台」。要從另一條可信的管道對答案。</p>
+  <div class="body" style="top:232px">
+    <div class="fp-w">
+      <div class="fp-cmp a" style="--d:.3s">
+        <div class="fp-row"><b><svg class="i"><use href="#i-browser"/></svg>網頁掃到的</b><div class="fp-v"><span class="v0">SHA256:Qm8x…f3kA</span><span class="v1">SHA256:Qm8x…f3kA</span></div></div>
+        <div class="fp-row"><b><svg class="i"><use href="#i-server"/></svg>主機 console 上</b><div class="fp-v"><span class="v0">SHA256:Qm8x…f3kA</span><span class="v1 ms">SHA256:7Lp2…Zx9c</span></div></div>
+        <div class="fp-res r0"><svg class="i"><use href="#i-ok"/></svg>一樣 → 勾選「已獨立核對」，按 Trust host</div>
+        <div class="fp-res r1"><svg class="i"><use href="#i-alert"/></svg>不一樣 → 不要信任<span>可能連到別台，或有人冒充。先查清楚。</span></div>
+        <p class="small" style="margin-top:16px">按 → 看指紋對不上的情況。範例指紋為示意。</p>
+      </div>
+      <div class="fp-r">
+        <div class="code sm cmd a" style="--d:.5s" data-t="在遠端主機本機（或可信的管理管道）執行"><pre>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</pre></div>
+        <div class="note a" style="--d:.7s"><svg class="i"><use href="#i-info"/></svg><span>網頁若顯示 ecdsa 或 rsa，就改看對應的 <code>ssh_host_ecdsa_key.pub</code> 或 <code>ssh_host_rsa_key.pub</code>。</span></div>
+        <div class="note warn a" style="--d:.9s"><svg class="i"><use href="#i-refresh"/></svg><span>主機改了位址或 SSH Port，信任會被撤銷；遠端換了 host key 也會被拒絕連線。都要重新核對。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4.4 Add host + Check connection ===================== -->
+<style>
+.hc-w{display:grid;grid-template-columns:400px minmax(0,1fr);gap:28px}
+.hc-f .bd{display:grid;gap:7px}
+.hc-r{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;font-size:13.5px}
+.hc-r>span{color:var(--muted);font-weight:600}
+.hc-r>div{border:1.5px solid var(--line);border-radius:8px;padding:5px 10px;font:500 13px "JetBrains Mono",monospace}
+.hc-ck{display:grid;gap:6px;margin-top:6px}
+.hc-ck div{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:6px 10px;border-radius:8px;background:var(--zone)}
+.hc-ck svg{color:var(--c2)}
+.hc-ck small{margin-left:auto;font:500 11.5px "JetBrains Mono",monospace;color:var(--muted)}
+.hc-r2{display:grid;gap:12px;align-content:start}
+.hc-r2 .card{padding:12px 16px}
+.hc-r2 .card h4{font-size:16.5px}
+.hc-r2 .card p{font-size:14px}
+</style>
+<section class="slide" data-layer="ch4" data-title="Add host 與 Check connection">
+  <span class="tag a"><svg class="i"><use href="#i-ok"/></svg>第四章 · 登記主機</span>
+  <h2 class="a" style="--d:.1s">登記主機，再按 Check connection 驗收</h2>
+  <div class="body" style="top:170px">
+    <div class="hc-w">
+      <div class="ap hc-f a" style="--d:.25s"><div class="tp"><span>Overview</span><span>Services</span><span>Open ports</span><span class="on">Hosts</span></div>
+        <div class="bd">
+          <div class="hc-r"><span>Name</span><div>Example remote</div></div>
+          <div class="hc-r"><span>IP / hostname</span><div>192.168.1.20</div></div>
+          <div class="hc-r"><span>SSH username</span><div>dashboard</div></div>
+          <div class="hc-r"><span>SSH port</span><div>22</div></div>
+          <div class="hc-ck stg" data-d=".7" data-s=".25">
+            <div><svg class="i"><use href="#i-check"/></svg>免密碼 SSH 登入<small>id</small></div>
+            <div><svg class="i"><use href="#i-check"/></svg>systemd 可用<small>systemctl --version</small></div>
+            <div><svg class="i"><use href="#i-check"/></svg>system journal 可讀<small>journalctl -n 1</small></div>
+          </div>
+        </div>
+      </div>
+      <div class="hc-r2">
+        <div class="card a" style="--d:.4s"><h4><span class="ic k4"><svg class="i"><use href="#i-log"/></svg></span>system journal 讀不到？</h4><p>請遠端管理員把帳號加進 systemd-journal 群組。之後的新連線就會生效。</p></div>
+        <div class="code sm cmd a" style="--d:.5s" data-t="在遠端主機執行（需要管理員）"><pre>sudo usermod -aG systemd-journal dashboard</pre></div>
+        <div class="card a" style="--d:.7s"><h4><span class="ic k4"><svg class="i"><use href="#i-clock"/></svg></span>要管遠端的 user 服務？</h4><p>那個帳號要有自己的 user manager。想登出後還常駐，請開 linger：</p></div>
+        <div class="code sm cmd a" style="--d:.8s" data-t="在遠端主機執行（需要管理員）"><pre>sudo loginctl enable-linger dashboard</pre></div>
+        <p class="small a" style="--d:.9s">驗收過後，就能到 Add service 的 Host 欄選這台主機。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4.5 精確 sudoers ===================== -->
+<style>
+.su-w{display:grid;grid-template-columns:330px minmax(0,1fr);gap:28px}
+.su-vs{display:grid;gap:14px}
+.su-c{border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:center}
+.su-c b{display:block;font-size:17px}.su-c small{font-size:14px;color:var(--muted);line-height:1.45;display:block}
+.su-c .ic{width:52px;height:52px;font-size:26px}
+.su-r{display:grid;gap:12px;align-content:start}
+.su-r .code pre{white-space:pre-wrap;word-break:break-all}
+</style>
+<section class="slide" data-layer="ch4" data-title="精確 sudoers" >
+  <span class="tag a"><svg class="i"><use href="#i-lock"/></svg>第四章 · 控制 system 服務</span>
+  <h2 class="a" style="--d:.1s">不給萬用鑰匙：一個 unit、一個動作、一條規則</h2>
+  <div class="body" style="top:170px">
+    <div class="su-w">
+      <div class="su-vs stg" data-d=".25" data-s=".15">
+        <div class="su-c" style="background:var(--red-bg)"><span class="ic kr"><svg class="i"><use href="#i-x"/></svg></span><div><b>萬用鑰匙</b><small>任意 systemctl、任意 shell 都能 sudo。不行。</small></div></div>
+        <div class="su-c" style="background:var(--c2-bg)"><span class="ic k2"><svg class="i"><use href="#i-key"/></svg></span><div><b>一把鑰匙開一扇門</b><small>只列出 example.service 的 start、stop、restart。</small></div></div>
+        <div class="note warn"><svg class="i"><use href="#i-info"/></svg><span>網頁不會自動提權，也不會幫你裝規則；本機的 system 服務一樣要設。user scope 不需要。</span></div>
+      </div>
+      <div class="su-r">
+        <div class="code sm cmd a" style="--d:.4s" data-t="① 由管理員開一個規則檔"><pre>sudo visudo -f /etc/sudoers.d/host-dashboard</pre></div>
+        <div class="code out sm wrap a" style="--d:.55s" data-t="② 檔案內容（示意：換成實際帳號和 unit，每個 unit 都要各自列出）"><pre><span class="hk">dashboard</span> ALL=(root) NOPASSWD: /usr/bin/systemctl start <span class="hp">example.service</span>, /usr/bin/systemctl stop <span class="hp">example.service</span>, /usr/bin/systemctl restart <span class="hp">example.service</span></pre></div>
+        <div class="code sm cmd a" style="--d:.7s" data-t="③ 設權限並檢查語法"><pre>sudo chmod 0440 /etc/sudoers.d/host-dashboard
+sudo visudo -c</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4.6 遠端指令清單 ===================== -->
+<style>
+.rc-w{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px}
+.rc-t td{font-size:16px;padding:12px 12px}
+.rc-t td code{font-size:13px;white-space:normal}
+.rc-sd{display:grid;gap:10px;align-content:start}
+.rc-sd .card{padding:12px 16px}
+.rc-sd .card h4{font-size:16px}
+.rc-sd .card p{font-size:14px}
+</style>
+<section class="slide" data-layer="ch4" data-title="它在遠端到底執行了什麼">
+  <span class="tag a"><svg class="i"><use href="#i-term"/></svg>第四章 · 透明清單</span>
+  <h2 class="a" style="--d:.1s">它在遠端只會執行這幾種固定指令</h2>
+  <div class="body" style="top:170px">
+    <div class="rc-w">
+      <table class="tbl rc-t a" style="--d:.25s">
+        <thead><tr><th>用途</th><th>指令（UNIT 是登記的 unit，N 是行數）</th></tr></thead>
+        <tbody class="stg" data-d=".35" data-s=".1">
+          <tr><td>檢查連線</td><td><code>id</code>、<code>systemctl --version</code>、<code>journalctl --system -n 1</code></td></tr>
+          <tr><td>讀狀態</td><td><code>systemctl [--user] show --property=… UNIT</code></td></tr>
+          <tr><td>看 Status</td><td><code>systemctl [--user] status --no-pager -n 35 UNIT</code></td></tr>
+          <tr><td>讀 Log</td><td><code>journalctl [--user] -u UNIT -n N [--follow]</code></td></tr>
+          <tr><td>user 啟停</td><td><code>systemctl --user start|stop|restart UNIT</code></td></tr>
+          <tr><td>system 啟停</td><td><code>sudo -n systemctl start|stop|restart UNIT</code></td></tr>
+        </tbody>
+      </table>
+      <div class="rc-sd stg" data-d=".6" data-s=".12">
+        <div class="card"><h4><span class="ic k4"><svg class="i"><use href="#i-shield"/></svg></span>不開互動 shell</h4><p>每次一條固定指令；不要密碼、不轉送、只認 Dashboard 的專用金鑰和已核對的指紋。</p></div>
+        <div class="card"><h4><span class="ic k4"><svg class="i"><use href="#i-door"/></svg></span>Port 不走 SSH</h4><p>TCP 檢查由 Dashboard 主機直接連，不在遠端跑任何 Port 指令。</p></div>
+        <div class="card"><h4><span class="ic k4"><svg class="i"><use href="#i-hash"/></svg></span>上限</h4><p>最多 50 台遠端主機、200 個自訂服務。</p></div>
+        <div class="nxq"><svg class="i"><use href="#i-arrow"/></svg>日子久了，要怎麼更新、備份、搬家？</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 第五章 大標 ===================== -->
+<section class="slide sec" data-layer="ch5" data-title="第五章：維運">
+  <div class="field">
+    <small class="a" style="--d:.05s">第五章</small>
+    <h1 class="a" style="--d:.15s">維運</h1>
+    <p class="a" style="--d:.25s">更新、備份、重設、移除，與出狀況時怎麼查</p>
+    <div class="art a fade" style="--d:.5s">
+      <svg viewBox="0 0 460 240" width="460" height="240" style="overflow:visible">
+        <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M40 60h110v130H40z M40 92h110M80 76h30"/>
+          <path d="M310 60h110v130H310z M310 92h110M350 76h30"/>
+        </g>
+        <g transform="translate(230 125)"><g style="transform-origin:0 0;animation:spin 4s linear infinite"><path d="M0-34a34 34 0 1 1-29.4 17" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="M-36-26l6 10 10-6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+        <g fill="rgba(255,255,255,.7)"><rect x="56" y="110" width="78" height="8" rx="4"/><rect x="56" y="130" width="60" height="8" rx="4"/><rect x="56" y="150" width="70" height="8" rx="4"/><rect x="326" y="110" width="78" height="8" rx="4"/><rect x="326" y="130" width="60" height="8" rx="4"/><rect x="326" y="150" width="70" height="8" rx="4"/></g>
+        <text x="95" y="216" fill="rgba(255,255,255,.75)" font-size="14" text-anchor="middle">現在</text>
+        <text x="365" y="216" fill="rgba(255,255,255,.75)" font-size="14" text-anchor="middle">備份</text>
+      </svg>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">設定怎麼帶走？<br>出事時怎麼救回來？</h2>
+    <ul class="learn s1-learn stg" data-d=".5" data-s=".08">
+      <li><span><svg class="i"><use href="#i-swap"/></svg></span>匯出與匯入服務設定 JSON</li>
+      <li><span><svg class="i"><use href="#i-refresh"/></svg></span>更新：在原目錄 git pull</li>
+      <li><span><svg class="i"><use href="#i-replay"/></svg></span>reset.sh 和 uninstall.sh</li>
+      <li><span><svg class="i"><use href="#i-archive"/></svg></span>備份 data/</li>
+      <li><span><svg class="i"><use href="#i-search"/></svg></span>常見問題排查</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">為什麼</div><div class="done">安裝</div><div class="done">日常使用</div><div class="done">遠端主機</div><div class="on">維運</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 5.1 匯出匯入 ===================== -->
+<style>
+.ie-fl{display:flex;align-items:center;margin-bottom:18px}
+.ie-fl .nd .bx{width:66px;height:66px;font-size:30px}
+.ie-w{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.ie-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ie-in div{border-radius:12px;padding:14px 14px;font-size:15.5px;display:flex;gap:8px;align-items:flex-start}
+.ie-in svg{margin-top:3px;flex:none}
+.ie-y{background:var(--c2-bg)}.ie-y svg{color:var(--c2)}
+.ie-n{background:var(--red-bg)}.ie-n svg{color:var(--red)}
+</style>
+<section class="slide" data-layer="ch5" data-title="匯出與匯入服務設定 JSON">
+  <span class="tag a"><svg class="i"><use href="#i-swap"/></svg>第五章 · 匯出匯入</span>
+  <h2 class="a" style="--d:.1s">把「船隊名冊」存成 JSON，帶到別台或拿來還原</h2>
+  <div class="body" style="top:170px">
+    <div class="ie-fl">
+      <div class="nd k5 a" style="--d:.2s"><div class="bx"><svg class="i"><use href="#i-ship"/></svg></div><b>Services</b><small>Export JSON</small></div>
+      <div class="ar a fade" style="--d:.3s;--dot:var(--c5);--dd:.6s"><b>全部／最愛／手動新增／某分類／單一服務</b><i></i></div>
+      <div class="nd k5 a" style="--d:.4s"><div class="bx"><svg class="i"><use href="#i-file"/></svg></div><b>services.json</b></div>
+      <div class="ar a fade" style="--d:.5s;--dot:var(--c5);--dd:1.2s"><b>先預覽，重複的選覆蓋或跳過</b><i></i></div>
+      <div class="nd k5 a" style="--d:.6s"><div class="bx"><svg class="i"><use href="#i-edit"/></svg></div><b>Add service</b><small>Import JSON</small></div>
+    </div>
+    <div class="ie-w">
+      <div>
+        <div class="ie-in stg" data-d=".7" data-s=".08">
+          <div class="ie-y"><svg class="i"><use href="#i-check"/></svg>服務設定：unit、名稱、分類、URL、Port</div>
+          <div class="ie-y"><svg class="i"><use href="#i-check"/></svg>遠端主機的位址、SSH 帳號和 Port</div>
+          <div class="ie-n"><svg class="i"><use href="#i-x"/></svg>SSH 金鑰、密碼、主機指紋</div>
+          <div class="ie-n"><svg class="i"><use href="#i-x"/></svg>主機的顯示名稱</div>
+        </div>
+        <div class="note a" style="--d:1.1s;margin-top:12px"><svg class="i"><use href="#i-info"/></svg><span>匯入不啟動任何服務，也不連 SSH。新出現的主機一律是「未信任」，要到 Hosts 重新核對指紋。</span></div>
+      </div>
+      <div>
+        <div class="code out xs a" style="--d:.8s" data-t="examples/services.json（repo 內附的虛構範例，改成自己的再匯入）"><pre>{
+  <span class="hk">"format"</span>: "host-service-dashboard-services",
+  <span class="hk">"version"</span>: 1,
+  <span class="hk">"services"</span>: [{
+    <span class="hk">"service_type"</span>: "local", <span class="hk">"scope"</span>: "user",
+    <span class="hk">"unit"</span>: "<span class="hp">example-web.service</span>",
+    <span class="hk">"display_name"</span>: "Example Web",
+    <span class="hk">"category"</span>: "Websites", <span class="hk">"port"</span>: <span class="hp">9000</span>,
+    <span class="hk">"open_url"</span>: "", <span class="hk">"favorite"</span>: false
+  }]
+}</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5.2 更新 ===================== -->
+<style>
+.up-w{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px}
+.up-dn{display:grid;gap:10px;align-content:start}
+.up-dn .su{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--red-bg)}
+.up-dn .su b{display:block;font-size:15.5px}.up-dn .su small{font-size:13.5px;color:var(--muted)}
+</style>
+<section class="slide" data-layer="ch5" data-title="更新：在原目錄 git pull">
+  <span class="tag a"><svg class="i"><use href="#i-refresh"/></svg>第五章 · 更新</span>
+  <h2 class="a" style="--d:.1s">更新：在原來的資料夾拉新版，再重啟</h2>
+  <div class="body" style="top:170px">
+    <div class="up-w">
+      <div>
+        <div class="code sm cmd a" style="--d:.3s" data-t="user 模式；system 模式最後一行改用 sudo systemctl restart …"><pre>cd "$HOME/host-service-dashboard"
+<span class="cm"># 先看有沒有自己改過的檔案</span>
+git status --short --branch
+git fetch origin
+<span class="cm"># 看看這次會更新哪些提交</span>
+git log --oneline --decorate HEAD..origin/main
+git pull --ff-only origin main
+systemctl --user restart host-service-dashboard.service</pre></div>
+        <div class="note a" style="--d:.6s;margin-top:12px"><svg class="i"><use href="#i-info"/></svg><span><code>data/</code>、密碼、SSH 金鑰、<code>.venv</code> 都不在 Git 裡，pull 不會動到它們。更新後重新整理瀏覽器。</span></div>
+      </div>
+      <div class="up-dn stg" data-d=".5" data-s=".12">
+        <b style="font-size:17px">更新時不要做的事</b>
+        <div class="su"><span class="ic kr"><svg class="i"><use href="#i-x"/></svg></span><div><b>重新 clone 蓋掉原資料夾</b><small>資料和設定在原位置</small></div></div>
+        <div class="su"><span class="ic kr"><svg class="i"><use href="#i-x"/></svg></span><div><b>跑 reset.sh 或 uninstall.sh</b><small>一般更新用不到</small></div></div>
+        <div class="su"><span class="ic kr"><svg class="i"><use href="#i-x"/></svg></span><div><b>git reset --hard、git clean</b><small>pull 失敗時先停下來人工處理</small></div></div>
+        <p class="small">若這次更新改了 requirements.txt 或 unit，再依說明重跑 setup.sh。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5.3 reset / uninstall ===================== -->
+<style>
+.ru-w{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.ru-c{border-radius:20px;padding:18px 20px;background:var(--zone);border:2px solid transparent;opacity:.4;transition:opacity .35s,border-color .35s,background .35s}
+[data-step="0"] .ru-c.c0,[data-step="1"] .ru-c.c1{opacity:1;border-color:var(--k);background:var(--kb)}
+.ru-c h3{font-size:22px;display:flex;align-items:center;gap:10px}
+.ru-c .code{margin-top:12px}
+.ru-l{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ru-l div{border-radius:12px;background:#fff;padding:14px 14px;font-size:15.5px;line-height:1.65}
+.ru-l b{display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:2px}
+</style>
+<section class="slide" data-layer="ch5" data-title="reset.sh 和 uninstall.sh" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-replay"/></svg>第五章 · 重設與移除</span>
+  <h2 class="a" style="--d:.1s">重設是「換門鎖」，移除是「關掉整個管理處」</h2>
+  <div class="body" style="top:172px">
+    <div class="ru-w">
+      <div class="ru-c c0 k5 a" style="--d:.25s">
+        <h3><span class="ic k5"><svg class="i"><use href="#i-replay"/></svg></span>reset.sh</h3>
+        <div class="code sm cmd"><pre>bash scripts/reset.sh</pre></div>
+        <div class="ru-l">
+          <div><b style="color:var(--c5)"><svg class="i"><use href="#i-refresh"/></svg>重新設定</b>密碼、監聽 IP、Port、安裝模式；重建 unit；舊登入全部失效</div>
+          <div><b style="color:var(--c2)"><svg class="i"><use href="#i-check"/></svg>保留</b>服務清單、Hosts、URL、Port、最愛、SSH 金鑰</div>
+        </div>
+      </div>
+      <div class="ru-c c1 kr a" style="--d:.35s">
+        <h3><span class="ic kr"><svg class="i"><use href="#i-x"/></svg></span>uninstall.sh</h3>
+        <div class="code sm cmd"><pre>bash scripts/uninstall.sh</pre></div>
+        <div class="ru-l">
+          <div><b style="color:var(--red)"><svg class="i"><use href="#i-x"/></svg>刪除</b>Dashboard 的 unit、密碼、data/ 裡的資料與 SSH 金鑰、.venv</div>
+          <div><b style="color:var(--c2)"><svg class="i"><use href="#i-check"/></svg>保留</b>原始碼、其他服務、journal、sudoers、linger、防火牆</div>
+        </div>
+      </div>
+    </div>
+    <div class="note warn a" style="--d:.7s;margin-top:16px"><svg class="i"><use href="#i-alert"/></svg><span>移除要輸入完整的 <code>REMOVE</code> 才會執行，執行前先備份。遠端 authorized_keys 裡的舊公鑰要自己去刪。按 → 切換兩者。</span></div>
+  </div>
+</section>
+
+<!-- ===================== 5.4 備份 ===================== -->
+<style>
+.bk-w{display:grid;grid-template-columns:360px minmax(0,1fr);gap:28px}
+.bk-tr{border-radius:16px;background:var(--zone);padding:14px 16px;font:500 13px/1.9 "JetBrains Mono",monospace}
+.bk-tr b{font-family:"Outfit","Noto Sans TC",sans-serif;font-size:15px;display:block;margin-bottom:4px}
+.bk-tr .s{color:var(--red);font-weight:600}
+.bk-tr small{font-family:"Noto Sans TC",sans-serif;color:var(--muted);font-size:12px}
+.bk-c pre{white-space:pre-wrap;word-break:break-all}
+</style>
+<section class="slide" data-layer="ch5" data-title="備份 data/">
+  <span class="tag a"><svg class="i"><use href="#i-archive"/></svg>第五章 · 備份</span>
+  <h2 class="a" style="--d:.1s">GitHub 只存程式，你的設定要自己備份</h2>
+  <div class="body" style="top:170px">
+    <div class="bk-w">
+      <div class="vs">
+        <div class="bk-tr a" style="--d:.25s"><b>data/ 裡有什麼</b>
+          hosts.json <small>主機與信任指紋</small><br>
+          registered-services.json <small>新增的服務</small><br>
+          service-metadata.json 等 <small>別名、URL、Port、最愛</small><br>
+          <span class="s">ssh/dashboard_ed25519</span> <small>私鑰！</small><br>
+          ssh/*.known_hosts <small>各主機指紋</small>
+        </div>
+        <div class="note bad a" style="--d:.5s"><svg class="i"><use href="#i-lock"/></svg><span>備份檔含私鑰和密碼設定：放在有權限控管或加密的地方，<b>絕不推上 GitHub</b>。</span></div>
+      </div>
+      <div class="vs">
+        <div class="code xs cmd bk-c a" style="--d:.4s" data-t="user 模式、預設路徑的備份範例：先停服務，打包完再啟動"><pre>B="$HOME/host-dashboard-backups/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$B" && chmod 700 "$B"
+systemctl --user stop host-service-dashboard.service
+tar --exclude='host-service-dashboard/data/sessions.json' --exclude='host-service-dashboard/data/.json-transaction.json' -czf "$B/dashboard-local.tgz" -C "$HOME" host-service-dashboard/data .config/host-service-dashboard .config/systemd/user/host-service-dashboard.service
+chmod 600 "$B/dashboard-local.tgz"
+systemctl --user start host-service-dashboard.service</pre></div>
+        <div class="note a" style="--d:.7s"><svg class="i"><use href="#i-info"/></svg><span>停服務是為了避免打包到一半 JSON 被改。登入 session 不備份，還原後重新登入即可。看到 <code>.json-transaction.json</code> 時先處理復原錯誤，不要直接刪。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5.5 排查 ===================== -->
+<style>
+.ts-t td{font-size:16px;padding:11px 12px}
+.ts-t td:first-child{width:250px}
+.ts-t td:nth-child(2){color:var(--ink)}
+.ts-t code{font-size:12.5px}
+</style>
+<section class="slide" data-layer="ch5" data-title="常見問題排查">
+  <span class="tag a"><svg class="i"><use href="#i-search"/></svg>第五章 · 排查</span>
+  <h2 class="a" style="--d:.1s">出狀況時，先對照這張表</h2>
+  <div class="body" style="top:168px">
+    <table class="tbl ts-t a" style="--d:.2s">
+      <thead><tr><th>現象</th><th>先檢查</th></tr></thead>
+      <tbody class="stg" data-d=".3" data-s=".08">
+        <tr><td>區網其他電腦連不到</td><td>Dashboard 有沒有在跑、用的是不是實際 LAN IP、防火牆有沒有放行可信網段</td></tr>
+        <tr><td>登入一直失敗</td><td>密碼設定檔；連續失敗 8 次會被限制 60 秒</td></tr>
+        <tr><td>開機後沒有自動啟動</td><td>user 模式：unit 是否 enabled、帳號 <code>Linger=yes</code></td></tr>
+        <tr><td>system 服務按了要密碼</td><td>sudoers 是否換成實際帳號、<code>visudo -c</code> 是否通過、unit 和動作是否精確列出</td></tr>
+        <tr><td>看不到 system journal</td><td>帳號的 journal 讀取權限；sudoers 不管 journal</td></tr>
+        <tr><td>顯示 Unavailable</td><td>主機或 unit 查不到（SSH 連不上、unit 不存在），<b>不等於 Stopped</b></td></tr>
+        <tr><td>Open ports 的 Port 不能改</td><td>來自服務的 Port 是唯讀；按 View service，到 Services 編輯</td></tr>
+      </tbody>
+    </table>
+    <p class="small a" style="--d:1s;margin-top:10px">Dashboard 自己的狀態：<code class="run">systemctl --user status host-service-dashboard.service --no-pager</code></p>
+  </div>
+</section>
+
+<!-- ===================== 收尾：職責分工 ===================== -->
+<style>
+.rl-w{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.rl-c{border-radius:20px;padding:24px 24px;background:var(--kb);min-height:400px}
+.rl-c .ic{background:#fff;margin-bottom:12px}
+.rl-c h3{font-size:30px}
+.rl-c .wh{font:700 14px "Outfit","Noto Sans TC",sans-serif;color:var(--k)}
+.rl-c ul{margin:14px 0 0;padding-left:20px;font-size:17.5px;line-height:1.8}
+</style>
+<section class="slide" data-layer="end" data-title="職責分工">
+  <span class="tag a"><svg class="i"><use href="#i-users"/></svg>收尾 · 誰負責什麼</span>
+  <h2 class="a" style="--d:.1s">三個角色，各守各的線</h2>
+  <div class="body" style="top:170px">
+    <div class="rl-w stg" data-d=".3" data-s=".18">
+      <div class="rl-c k1"><span class="ic lg"><svg class="i"><use href="#i-lighthouse"/></svg></span><div class="wh">Service Harbor</div><h3>管理處</h3><ul><li>查狀態、讀日誌、敲門</li><li>只執行固定指令</li><li>以一般帳號執行，不自己提權</li></ul></div>
+      <div class="rl-c k4"><span class="ic lg"><svg class="i"><use href="#i-shield"/></svg></span><div class="wh">主機管理員</div><h3>發鑰匙的人</h3><ul><li>裝缺少的套件、開 linger</li><li>寫精確 sudoers、給 journal 權限</li><li>防火牆只放行可信網段</li></ul></div>
+      <div class="rl-c k2"><span class="ic lg"><svg class="i"><use href="#i-user"/></svg></span><div class="wh">你（使用者）</div><h3>值班的人</h3><ul><li>登記服務、主機和 Port</li><li>獨立核對主機指紋</li><li>私密備份 data/，只在可信區網使用</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 收尾：一句話 ===================== -->
+<style>
+.fn-w{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 120px 40px;background:linear-gradient(180deg,#fff 0 80%,#e6f0f5 80% 100%)}
+.fn-w .ic{width:84px;height:84px;font-size:42px;border-radius:22px;margin:0 auto 22px;background:var(--c1);color:#fff}
+.fn-w h2{font-size:46px;line-height:1.25}
+.fn-w p{font-size:20px;color:var(--muted);margin:18px 0 0}
+.fn-sh{display:flex;gap:18px;justify-content:center;margin-top:30px}
+.fn-sh>span{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font:500 14px "JetBrains Mono",monospace}
+</style>
+<section class="slide" data-layer="end" data-title="一句話總結">
+  <div class="fn-w">
+    <div>
+      <div class="ic a pop" style="--d:.1s"><svg class="i"><use href="#i-anchor"/></svg></div>
+      <h2 class="a" style="--d:.3s">一個網頁看清整座港，<br>每一個動作都有界線。</h2>
+      <p class="a" style="--d:.6s">看燈號、下令、翻日誌、敲門；鑰匙只給一把，門只開該開的那扇。</p>
+      <div class="fn-sh stg" data-d=".9" data-s=".15">
+        <span><span class="dot"></span>example-web</span><span><span class="dot"></span>example-api</span><span><span class="dot"></span>example-bot</span>
+      </div>
+    </div>
+  </div>
+</section>
+</div><!-- /stage -->
+
+<!-- ===================== controls & overview ===================== -->
+<style>
+#bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 4px 20px rgba(13,18,34,.14);transition:opacity .3s;z-index:6;backdrop-filter:blur(8px)}
+body.idle #bar{opacity:0}
+#bar button{width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center;font-size:20px;cursor:pointer}
+#bar button:hover{background:var(--zone)}
+#bar button:disabled{opacity:.28;cursor:default;background:transparent}
+#bar button:focus-visible,#ov button:focus-visible,#ov input:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+#bar #pg{width:auto;padding:0 14px;border-radius:999px;font:600 15px "Outfit",sans-serif}
+#toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:var(--ink);color:#fff;font:600 16px "Outfit","Noto Sans TC",sans-serif;opacity:0;transition:opacity .2s;z-index:8;pointer-events:none}
+#toast.on{opacity:1}
+#ov{position:fixed;inset:0;background:rgba(240,243,250,.96);z-index:7;display:none;overflow:auto;padding:40px max(5vw,16px)}
+#ov.on{display:block}
+#ov .hd{display:flex;flex-wrap:wrap;align-items:center;gap:16px;justify-content:space-between;max-width:1240px;margin:0 auto 24px}
+#ov h3{margin:0;font-size:28px}
+#ov form{display:flex;gap:8px;align-items:center;font-size:16px}
+#ov input{width:90px;height:44px;font:16px "Outfit",sans-serif;padding:0 12px;border:1.5px solid var(--line);border-radius:10px}
+#ov form button,#ov .x{height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:600 15px "Noto Sans TC",sans-serif;cursor:pointer}
+#ov .x{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+#grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+#grid button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;cursor:pointer;font:15px/1.4 "Noto Sans TC",sans-serif;color:var(--ink);display:grid;gap:4px;min-height:96px}
+#grid button:hover{border-color:var(--c)}
+#grid button b{font:700 26px "Outfit",sans-serif;color:var(--c)}
+#grid button span{font-size:12.5px;color:var(--muted)}
+#grid button.cur{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+#keys{max-width:1240px;margin:28px auto 0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--muted)}
+#keys kbd{font:600 13px "Outfit",sans-serif;background:#fff;border:1.5px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 7px;color:var(--ink);margin-right:4px}
+</style>
+<div id="bar" role="toolbar" aria-label="簡報控制">
+  <button id="bPrev" aria-label="上一頁"><svg class="i"><use href="#i-left"/></svg></button>
+  <button id="pg" aria-label="頁面總覽">1</button>
+  <button id="bNext" aria-label="下一頁"><svg class="i"><use href="#i-right"/></svg></button>
+  <button id="bGrid" aria-label="頁面總覽（G）"><svg class="i"><use href="#i-grid"/></svg></button>
+  <button id="bReplay" aria-label="重播動畫（R）"><svg class="i"><use href="#i-replay"/></svg></button>
+  <button id="bFull" aria-label="全螢幕（F）"><svg class="i"><use href="#i-full"/></svg></button>
+</div>
+<div id="toast"></div>
+<div id="ov" role="dialog" aria-label="頁面總覽">
+  <div class="hd">
+    <h3>頁面總覽</h3>
+    <form id="jump"><label for="jn">跳到第</label><input id="jn" type="number" min="1" inputmode="numeric"><span>頁</span><button type="submit">前往</button><button type="button" class="x" id="ovx">關閉</button></form>
+  </div>
+  <div id="grid"></div>
+  <div id="keys">
+    <span><kbd>←</kbd><kbd>→</kbd>換頁</span><span><kbd>Space</kbd>下一頁</span><span><kbd>Home</kbd><kbd>End</kbd>第一頁 / 最後一頁</span>
+    <span><kbd>數字</kbd><kbd>Enter</kbd>直接跳頁</span><span><kbd>G</kbd>頁面總覽</span><span><kbd>R</kbd>重播動畫</span><span><kbd>F</kbd>全螢幕</span><span><kbd>Esc</kbd>關閉總覽</span><span>有圓點的頁面：按 <kbd>→</kbd> 會先播放頁內的下一步</span>
+  </div>
+</div>
+
+<script>
+{
+let CFG={title:'',chapters:{}};try{CFG=JSON.parse(document.getElementById('deck-config').textContent)}catch(e){}
+const stage=document.getElementById('stage');
+const slides=[...stage.querySelectorAll('.slide')];
+const N=slides.length;
+const steps=slides.map(s=>parseInt(s.dataset.steps||'0',10));
+const pad=n=>String(n).padStart(2,'0');
+const bar=document.getElementById('progress');
+const dock=document.getElementById('bar');
+const pg=document.getElementById('pg');
+const bPrev=document.getElementById('bPrev'),bNext=document.getElementById('bNext');
+const ov=document.getElementById('ov');
+const grid=document.getElementById('grid');
+const toast=document.getElementById('toast');
+let cur=-1,step=0,buf='',bufT=0,toastT=0,idleT=0,overDock=false;
+const ICON='<svg class="i c1"><use href="#i-copy"/></svg><svg class="i c2"><use href="#i-check"/></svg>';
+
+/* footer, page numbers, step dots */
+slides.forEach((s,i)=>{
+  if(!s.querySelector('.foot')){const f=document.createElement('div');f.className='foot';f.innerHTML='<span></span><span class="pn"></span>';f.firstChild.textContent=CFG.title||'';s.appendChild(f)}
+  const p=s.querySelector('.pn');
+  if(p){p.innerHTML=`<b>${pad(i+1)}</b> / ${pad(N)}`;if(steps[i]){p.insertAdjacentHTML('afterbegin','<span class="sd">'+'<i></i>'.repeat(steps[i]+1)+'</span>')}}
+});
+/* staggered children */
+stage.querySelectorAll('.stg').forEach(g=>{const b=parseFloat(g.dataset.d||'.3'),st=parseFloat(g.dataset.s||'.1');[...g.children].forEach((c,i)=>{c.classList.add('a');c.style.setProperty('--d',(b+i*st).toFixed(2)+'s')})});
+/* code blocks: header + copy buttons */
+const btn=t=>{const b=document.createElement('button');b.className='cp1';b.setAttribute('aria-label','複製這行指令');b.dataset.c=t;b.innerHTML=ICON;return b};
+stage.querySelectorAll('.code').forEach(c=>{
+  const pre=c.querySelector('pre');
+  const kind=c.classList.contains('cmd')?'cmd':c.classList.contains('term')?'term':c.classList.contains('out')?'out':'cfg';
+  if(!c.querySelector(':scope>header')){
+    const h=document.createElement('header');const t=document.createElement('span');t.textContent=c.dataset.t||(kind==='cmd'?'bash':'');h.appendChild(t);
+    if(kind==='cfg')h.insertAdjacentHTML('beforeend','<button class="cp" aria-label="複製整段設定">'+ICON+'<span class="t">已複製</span></button>');
+    c.prepend(h);
+  }
+  if(kind==='cmd'&&pre){
+    pre.innerHTML=pre.innerHTML.split('\n').map(l=>{const d=document.createElement('div');d.innerHTML=l;const t=d.textContent.trim();
+      if(!t||t.startsWith('#'))return l;
+      return '<span class="cl">'+l+'</span>'}).join('\n');
+    pre.querySelectorAll('.cl').forEach(l=>l.appendChild(btn(l.textContent.trim())));
+  }
+  if(kind==='term'&&pre){
+    [...pre.children].forEach(l=>{const t=l.textContent;if(t.startsWith('$ '))l.appendChild(btn(t.slice(2).trim()))});
+  }
+});
+stage.querySelectorAll('code.run').forEach(c=>{const b=btn(c.textContent.trim());b.classList.add('inl');c.after(b)});
+try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)stage.querySelectorAll('svg').forEach(v=>v.pauseAnimations&&v.pauseAnimations())}catch(e){}
+
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720)*0.96;stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+function play(s){s.classList.remove('play');void s.offsetWidth;s.classList.add('play')}
+function say(t,ms){toast.textContent=t;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),ms||1200)}
+function ui(){
+  bPrev.disabled=(cur===0&&step===0);
+  bNext.disabled=(cur===N-1&&step>=steps[cur]);
+  const d=slides[cur].querySelectorAll('.sd i');d.forEach((x,k)=>x.classList.toggle('on',k===step));
+}
+function setStep(k){
+  const s=slides[cur];step=Math.max(0,Math.min(steps[cur],k));s.dataset.step=step;
+  for(let j=1;j<=steps[cur];j++)s.classList.toggle('on'+j,step>=j);
+  ui();
+}
+function go(i,toEnd){
+  i=Math.max(0,Math.min(N-1,i));
+  if(i===cur){play(slides[i]);return}
+  slides.forEach((s,k)=>{s.classList.toggle('back',k<i);if(k!==i){s.classList.remove('active','play')}});
+  const s=slides[i];s.classList.remove('back');s.classList.add('active');play(s);
+  cur=i;setStep(toEnd?steps[i]:0);
+  const c=getComputedStyle(s).getPropertyValue('--c');
+  bar.style.width=((i+1)/N*100)+'%';bar.style.background=c;
+  pg.textContent=`${i+1} / ${N}`;
+  try{history.replaceState(null,'','#p'+(i+1))}catch(e){}
+}
+function next(){if(step<steps[cur])setStep(step+1);else if(cur<N-1)go(cur+1)}
+function prev(){if(step>0)setStep(step-1);else if(cur>0)go(cur-1,true)}
+function buildGrid(){
+  grid.innerHTML=slides.map((s,i)=>{const l=s.dataset.layer;const sec=(CFG.chapters||{})[l]||'';
+    return `<button data-i="${i}" data-layer="${l}" class="${i===cur?'cur':''}"><b>${pad(i+1)}</b>${s.dataset.title}<span>${sec}</span></button>`}).join('');
+}
+function openOv(){buildGrid();ov.classList.add('on');const b=grid.querySelector('.cur');if(b)b.focus()}
+function closeOv(){ov.classList.remove('on');wake()}
+grid.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;go(+b.dataset.i);closeOv()});
+document.getElementById('jump').addEventListener('submit',e=>{e.preventDefault();const v=parseInt(document.getElementById('jn').value,10);if(v>=1&&v<=N){go(v-1);closeOv()}else say(`請輸入 1 到 ${N}`)});
+document.getElementById('ovx').addEventListener('click',closeOv);
+async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('此環境不支援全螢幕')}}
+bPrev.addEventListener('click',prev);
+bNext.addEventListener('click',next);
+pg.addEventListener('click',openOv);
+document.getElementById('bGrid').addEventListener('click',openOv);
+document.getElementById('bReplay').addEventListener('click',()=>play(slides[cur]));
+document.getElementById('bFull').addEventListener('click',full);
+stage.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t&&t.closest('.slide')===slides[cur])setStep(+t.dataset.go)});
+
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input'))return;
+  if(ov.classList.contains('on')){if(e.key==='Escape'||e.key==='g'||e.key==='G'){e.preventDefault();closeOv()}return}
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key;
+  if(/^[0-9]$/.test(k)){buf=(buf+k).slice(-3);say(`跳到第 ${buf} 頁　按 Enter`,1800);clearTimeout(bufT);bufT=setTimeout(()=>buf='',1800);return}
+  if(k==='Enter'&&buf){e.preventDefault();const v=parseInt(buf,10);buf='';if(v>=1&&v<=N){go(v-1);toast.classList.remove('on')}else say(`沒有第 ${v} 頁`);return}
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(k)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(k)){e.preventDefault();prev()}
+  else if(k==='Home'){e.preventDefault();go(0)}
+  else if(k==='End'){e.preventDefault();go(N-1,true)}
+  else if(k==='g'||k==='G'||k==='Escape'){e.preventDefault();openOv()}
+  else if(k==='r'||k==='R'){play(slides[cur])}
+  else if(k==='f'||k==='F'){full()}
+});
+
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}
+}
+stage.addEventListener('click',async e=>{
+  const one=e.target.closest('.cp1'),all=e.target.closest('.cp');
+  if(!one&&!all)return;
+  const b=one||all;
+  const vis=el=>[...el.childNodes].map(n=>n.nodeType===3?n.textContent:(n.nodeType===1&&!n.classList.contains('cp1')&&getComputedStyle(n).display!=='none'?vis(n):'')).join('');
+  const ln=one&&one.closest('.cl');
+  const t=one?(ln?vis(ln).trim():one.dataset.c):all.closest('.code').querySelector('pre').textContent.replace(/\n+$/,'');
+  const ok=await copyText(t);
+  if(ok){b.classList.add('ok');setTimeout(()=>b.classList.remove('ok'),1500)}else say('無法自動複製，請手動選取程式碼');
+});
+
+let tx=0,ty=0;
+stage.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+stage.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))(dx<0?next:prev)()},{passive:true});
+
+/* dock: stays while hovered, hides 3s after the mouse leaves or stops */
+function wake(){document.body.classList.remove('idle');clearTimeout(idleT);if(overDock)return;idleT=setTimeout(()=>{if(!ov.classList.contains('on')&&!overDock)document.body.classList.add('idle')},3000)}
+dock.addEventListener('mouseenter',()=>{overDock=true;document.body.classList.remove('idle');clearTimeout(idleT)});
+dock.addEventListener('mouseleave',()=>{overDock=false;wake()});
+addEventListener('mousemove',wake);addEventListener('keydown',wake);
+addEventListener('resize',fit);
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#p(\d+)$/);if(m&&+m[1]-1!==cur)go(+m[1]-1)});
+fit();
+const m=location.hash.match(/^#p(\d+)$/);
+go(m?+m[1]-1:0);
+wake();
+}
+</script>
+</body>
+</html>
