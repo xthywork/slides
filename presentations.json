@@ -163,6 +163,20 @@
       "cover": "assets/deck-be68d1.svg",
       "auto": true,
       "source": "網站服務架構入門.html"
+    },
+    {
+      "id": "deck-2a684f",
+      "title": "蝦皮台灣本土店真相",
+      "subtitle": "",
+      "description": "從商品頁的蛛絲馬跡、租號產業鏈，到消費者怎麼避雷。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/deck-2a684f/",
+      "cover": "assets/deck-2a684f.svg",
+      "auto": true,
+      "source": "蝦皮台灣本土店真相.html"
     }
   ]
 }
