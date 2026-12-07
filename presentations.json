@@ -135,6 +135,34 @@
       "cover": "assets/rex-dev-workflow.svg",
       "unit": "章",
       "notes": "presentations/rex-dev-workflow/notes.html"
+    },
+    {
+      "id": "herdr-279a14",
+      "title": "Herdr 入門：基本操作",
+      "subtitle": "",
+      "description": "從打開畫面，到分割、切換、複製、離開，一次學會最常用的幾個操作。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/herdr-279a14/",
+      "cover": "assets/herdr-279a14.svg",
+      "auto": true,
+      "source": "Herdr 入門：基本操作.html"
+    },
+    {
+      "id": "deck-be68d1",
+      "title": "網站服務架構入門",
+      "subtitle": "",
+      "description": "讓一個網站從「手動執行」，一步步變成可以長期對外服務的系統。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/deck-be68d1/",
+      "cover": "assets/deck-be68d1.svg",
+      "auto": true,
+      "source": "網站服務架構入門.html"
     }
   ]
 }
