@@ -95,31 +95,23 @@
       "source": "蝦皮台灣本土店真相.html"
     },
     {
-      "id": "rag-llm-wiki-llm-2b516c",
-      "title": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例",
-      "subtitle": "",
-      "description": "先學會查證據，再讓模型記住、撐住整個實驗室的人數，最後落地成中醫辨證診斷。",
-      "category": "未分類",
-      "tags": [],
-      "updated": "2026-12-07",
-      "status": "已完成",
-      "path": "presentations/rag-llm-wiki-llm-2b516c/",
-      "cover": "assets/rag-llm-wiki-llm-2b516c.svg",
-      "auto": true,
-      "source": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例.html"
-    },
-    {
       "id": "service-harbor-b8d90c",
       "title": "Service Harbor：用一個網頁管好區網裡的服務",
-      "subtitle": "",
-      "description": "從「服務是什麼」開始，一路做到在瀏覽器裡看狀態、啟停服務、追日誌，連遠端主機一起管。",
-      "category": "未分類",
-      "tags": [],
+      "subtitle": "看燈號、啟停服務、追日誌，連遠端主機一起管",
+      "description": "41 頁零基礎教材：從服務、systemd、Port 與日誌的觀念開始，完成安裝與登入，學會五個頁面的日常操作，再用 SSH 金鑰、指紋與精確 sudoers 安全地管理遠端主機，最後談更新、備份與排查。",
+      "category": "工具介紹",
+      "tags": [
+        "Linux",
+        "systemd",
+        "SSH",
+        "新手入門"
+      ],
+      "slides": 41,
       "updated": "2026-12-07",
       "status": "已完成",
       "path": "presentations/service-harbor-b8d90c/",
       "cover": "assets/service-harbor-b8d90c.svg",
-      "auto": true,
+      "notes": "presentations/service-harbor-b8d90c/notes.html",
       "source": "Service Harbor 入門簡報.html"
     }
   ]
