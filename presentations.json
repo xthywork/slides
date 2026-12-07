@@ -113,6 +113,48 @@
       "cover": "assets/service-harbor-b8d90c.svg",
       "notes": "presentations/service-harbor-b8d90c/notes.html",
       "source": "Service Harbor 入門簡報.html"
+    },
+    {
+      "id": "ai-agent-e63efa",
+      "title": "AI Agent 入門",
+      "subtitle": "",
+      "description": "從「問一句、得一句」，走到「今天做不完， 明天換個對話也能接著做」。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/ai-agent-e63efa/",
+      "cover": "assets/ai-agent-e63efa.svg",
+      "auto": true,
+      "source": "AI Agent 入門.html"
+    },
+    {
+      "id": "inside-llm-3d7c81",
+      "title": "Inside LLM · 大模型是如何思考的",
+      "subtitle": "",
+      "description": "從一句「床前明月光」出發，看 AI 怎麼把文字變成數字、讀懂上下文，再一個字一個字猜出答案。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/inside-llm-3d7c81/",
+      "cover": "assets/inside-llm-3d7c81.svg",
+      "auto": true,
+      "source": "Inside LLM · 大模型是如何思考的.html"
+    },
+    {
+      "id": "rag-llm-wiki-llm-2b516c",
+      "title": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例",
+      "subtitle": "",
+      "description": "先學會查證據，再讓模型記住、撐住整個實驗室的人數，最後落地成中醫辨證診斷。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-07",
+      "status": "已完成",
+      "path": "presentations/rag-llm-wiki-llm-2b516c/",
+      "cover": "assets/rag-llm-wiki-llm-2b516c.svg",
+      "auto": true,
+      "source": "從檢索到可靠決策：RAG × LLM Wiki × 自架 LLM × 中醫實例.html"
     }
   ]
 }
