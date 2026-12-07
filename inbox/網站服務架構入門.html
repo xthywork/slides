@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>網站服務架構入門</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE 教學簡報，清楚、明亮、有節奏
+   IDEA 工程說明書：每一層一個專屬顏色，像產品手冊的分章色塊
+   PICTURE 每頁一個會動的機制圖：封包在瀏覽器、Nginx、伺服器之間來回
+   COLOUR 白底、墨黑；鈷藍 HTTP、翠綠 systemd、紫 Nginx、琥珀 log；章節色塊用沉穩的深色
+   TYPE Space Grotesk（英文、數字）+ Noto Sans TC（中文）+ JetBrains Mono（程式碼）
+   LAYOUT 1280×720 固定舞台等比縮放；標題左上，機制圖佔主要畫面 */
+:root{color-scheme:light;--bg:#e8ecf4;--paper:#fff;--ink:#0d1222;--muted:#5a6378;--line:#dde3f0;--zone:#f4f6fb;
+--http:#1f45d6;--http-bg:#eaf0ff;--sysd:#0a8a57;--sysd-bg:#e3f5ec;--ngx:#6b2fd6;--ngx-bg:#f0e9ff;--log:#c96a00;--log-bg:#fff3df;--red:#d9363e;--red-bg:#fde9ea;--gray:#3b4456;--gray-bg:#eceff5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Space Grotesk","Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+code,pre,.mono{font-family:"JetBrains Mono","Noto Sans TC",ui-monospace,monospace}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.slide .a{opacity:1!important}}
+</style>
+<style>
+#progress{position:fixed;left:0;top:0;height:4px;background:var(--c,var(--http));transition:width .45s,background .45s;z-index:5}
+#stage{position:fixed;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;background:var(--paper);overflow:hidden;box-shadow:0 1px 2px rgba(13,18,34,.06),0 12px 40px rgba(13,18,34,.10);border-radius:6px}
+.slide{position:absolute;inset:0;padding:52px 72px 70px;opacity:0;visibility:hidden;transform:translateX(28px);transition:opacity .45s ease,transform .45s ease,visibility 0s .45s}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .45s ease}
+.slide.back{transform:translateX(-28px)}
+[data-layer=intro],[data-layer=http]{--c:var(--http);--cb:var(--http-bg);--cf:#2a3b5f}
+[data-layer=sysd]{--c:var(--sysd);--cb:var(--sysd-bg);--cf:#24493d}
+[data-layer=ngx]{--c:var(--ngx);--cb:var(--ngx-bg);--cf:#3e3463}
+[data-layer=end]{--c:var(--gray);--cb:var(--gray-bg);--cf:#2f3543}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--c);background:var(--cb);padding:6px 14px;border-radius:999px}
+.tag svg{font-size:17px}
+h1,h2,h3,h4{font-weight:700;letter-spacing:-.015em;line-height:1.12;margin:0;text-wrap:balance}
+h2{font-size:42px;margin-top:14px}
+.lead{font-size:19px;color:var(--muted);margin:10px 0 0;max-width:900px}
+.foot{position:absolute;left:72px;right:72px;bottom:24px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.pn{font:600 15px "Space Grotesk",sans-serif;color:var(--ink);letter-spacing:.02em}
+.pn b{color:var(--c)}
+/* animation */
+.slide .a{opacity:0}
+.slide.play .a{animation:rise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s)}
+.slide.play .a.pop{animation-name:pop;animation-duration:.6s}
+.slide.play .a.fade{animation-name:fade}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--k,var(--c)) 40%,transparent)}50%{box-shadow:0 0 0 10px transparent}}
+/* layout helpers */
+.body{position:absolute;left:72px;right:72px;top:196px;bottom:78px}
+.body.hi{top:168px}
+.cols{display:grid;gap:28px;height:100%;align-items:start}
+.vs{display:grid;gap:14px;align-content:start}
+.card{background:var(--zone);border-radius:16px;padding:16px 20px}
+.card.w{background:#fff;border:1.5px solid var(--line)}
+.card h4{font-size:19px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.card p{margin:0;font-size:16px;color:var(--muted);line-height:1.5}
+.ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font-size:22px;background:var(--kb,var(--cb));color:var(--k,var(--c));flex:none}
+.ic.lg{width:56px;height:56px;border-radius:14px;font-size:28px}
+.kh{--k:var(--http);--kb:var(--http-bg)}.ks{--k:var(--sysd);--kb:var(--sysd-bg)}.kn{--k:var(--ngx);--kb:var(--ngx-bg)}.kl{--k:var(--log);--kb:var(--log-bg)}.kr{--k:var(--red);--kb:var(--red-bg)}.kg{--k:var(--gray);--kb:var(--gray-bg)}
+.small{font-size:14px;color:var(--muted);line-height:1.5}
+.muted{color:var(--muted)}
+.hl{color:var(--c);font-weight:700}
+:not(pre)>code{font-size:.9em;background:var(--zone);border:1px solid var(--line);padding:1px 6px;border-radius:6px;color:var(--ink);white-space:nowrap}
+.tbl{width:100%;border-collapse:collapse;font-size:16px}
+.tbl th{text-align:left;font-size:13.5px;color:var(--muted);font-weight:600;padding:6px 12px;border-bottom:2px solid var(--line)}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+.tbl td:first-child{white-space:nowrap;font-weight:600}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:12px;background:var(--cb);font-size:16px;line-height:1.5}
+.note>svg{color:var(--c);font-size:20px;margin-top:2px}
+.note.warn{background:var(--log-bg)}.note.warn>svg{color:var(--log)}
+.note.bad{background:var(--red-bg)}.note.bad>svg{color:var(--red)}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;font:700 15px "Space Grotesk",sans-serif;flex:none}
+.big{font:700 22px/1.3 "Space Grotesk","Noto Sans TC",sans-serif}
+/* code */
+.code{border-radius:14px;background:#0f1630;color:#e6ebff;overflow:hidden}
+.code header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 16px;font-size:13px;color:#aab4d6;background:#151e3d}
+.code header span{display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.code.term header span::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff6b6b;box-shadow:12px 0 0 #f2b324,24px 0 0 #2bb673;margin-right:28px;flex:none}
+.code pre{margin:0;padding:12px 16px;font-size:15px;line-height:1.6;overflow-x:auto;white-space:pre}
+.code.sm pre{font-size:13.5px;line-height:1.55}
+.code.xs pre{font-size:12.5px;line-height:1.5;padding:10px 14px}
+.cp{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:#aab4d6;font:600 12px "Noto Sans TC",sans-serif;padding:6px 8px;border-radius:8px;cursor:pointer;flex:none}
+.cp:hover{background:rgba(255,255,255,.1);color:#fff}
+.cp:focus-visible{outline:2px solid #8fb0ff}
+.cp svg{font-size:15px}
+.cp .t,.cp .c2{display:none}
+.cp.ok{color:#7ee2b0}.cp.ok .t{display:inline}.cp.ok .c1{display:none}.cp.ok .c2{display:block}
+.cp1{display:inline-grid;place-items:center;width:22px;height:20px;margin-left:10px;padding:0;border:0;border-radius:6px;background:rgba(255,255,255,.08);color:#8f9bc4;cursor:pointer;vertical-align:-4px;font-size:13px}
+.cp1:hover{background:rgba(255,255,255,.2);color:#fff}
+.cp1:focus-visible{outline:2px solid #8fb0ff}
+.cp1 .c2{display:none}.cp1.ok{color:#7ee2b0;background:rgba(126,226,176,.15)}.cp1.ok .c1{display:none}.cp1.ok .c2{display:block}
+.cp1.inl{margin-left:4px;background:var(--zone);color:var(--muted);border:1px solid var(--line);vertical-align:-3px}
+.cp1.inl:hover{background:var(--cb);color:var(--c)}.cp1.inl.ok{color:var(--sysd);background:var(--sysd-bg)}
+.ph{color:#ffd27a;background:rgba(255,210,122,.14);border-bottom:1.5px dashed #ffd27a;border-radius:3px;padding:0 2px}
+.pn .sd{display:inline-flex;gap:5px;margin-right:12px;vertical-align:2px}
+.pn .sd i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .3s,transform .3s}
+.pn .sd i.on{background:var(--c);transform:scale(1.25)}
+.cm{color:#7f8bb3}.hm{color:#8fb0ff;font-weight:600}.hp{color:#ffd27a}.hv{color:#9aa6cc}.hh{color:#c7a6ff}.hs{color:#7ee2b0;font-weight:600}.hb{color:#ffb3b8}.hk{color:#8fd3ff}.pr{color:#7ee2b0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 16px 12px;font-size:12.5px;color:#c4cce8;border-top:1px solid rgba(255,255,255,.08)}
+.legend i{font-style:normal;font-weight:700}
+/* drawings */
+.win{position:absolute;background:#fff;border:2px solid var(--ink);border-radius:12px;overflow:hidden;box-shadow:0 6px 0 rgba(13,18,34,.08)}
+.win i{display:block;height:20px;border-bottom:2px solid var(--ink);background:var(--zone);position:relative}
+.win i::before{content:"";position:absolute;left:9px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:10px 0 0 #f2b324,20px 0 0 #2bb673}
+.win .ln{height:7px;border-radius:4px;background:var(--line);margin:10px 12px 0}
+.srv{position:absolute;display:grid;gap:8px}
+.srv span{display:block;height:38px;border:2px solid var(--ink);border-radius:8px;background:#fff;position:relative;box-shadow:0 4px 0 rgba(13,18,34,.08)}
+.srv span::before{content:"";position:absolute;left:12px;top:13px;width:8px;height:8px;border-radius:50%;background:#2bb673;animation:blink 1.6s infinite}
+.srv span:nth-child(2)::before{animation-delay:.5s}.srv span:nth-child(3)::before{animation-delay:1s}
+.srv span::after{content:"";position:absolute;left:30px;right:12px;top:15px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--line) 0 10px,transparent 10px 14px)}
+.wire{position:absolute;height:0;border-top:2.5px dashed #b7c0d6}
+.pkt{position:absolute;width:14px;height:14px;border-radius:50%;opacity:0}
+.cap{position:absolute;font-size:14px;font-weight:600;text-align:center;color:var(--ink)}
+/* flow diagrams */
+.fl{display:flex;align-items:center}
+.nd{display:grid;justify-items:center;gap:6px;text-align:center;flex:none}
+.nd .bx{width:78px;height:78px;border-radius:20px;display:grid;place-items:center;font-size:36px;background:var(--kb,var(--cb));color:var(--k,var(--c))}
+.nd .bx.sq{width:64px;height:64px;font-size:30px;border-radius:16px}
+.nd b{font-size:15px;line-height:1.25}
+.nd small{font-size:12.5px;color:var(--muted);line-height:1.3}
+.ar{flex:1;min-width:40px;position:relative;height:2.5px;background:#c3cadb;margin:0 10px 24px;align-self:center}
+.ar::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid #c3cadb;border-right:0}
+.ar.rev::after{right:auto;left:-2px;border-left:0;border-right:9px solid #c3cadb}
+.ar.dash{background:repeating-linear-gradient(90deg,#c3cadb 0 8px,transparent 8px 13px)}
+.ar>b{position:absolute;bottom:9px;left:-20px;right:-20px;text-align:center;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.ar>b.dn{bottom:auto;top:10px}
+.ar>i{position:absolute;top:-5px;left:0;width:12px;height:12px;border-radius:50%;background:var(--dot,var(--c));opacity:0}
+.slide.play .ar>i{animation:run var(--dur,2.4s) ease-in-out infinite var(--dd,1s)}
+.slide.play .ar.rev>i{animation-name:runb}
+@keyframes run{0%{left:0;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:calc(100% - 12px);opacity:0}}
+@keyframes runb{0%{left:calc(100% - 12px);opacity:0}12%{opacity:1}88%{opacity:1}100%{left:0;opacity:0}}
+.av{width:2.5px;min-height:28px;background:#c3cadb;position:relative;margin:4px auto}
+.av::after{content:"";position:absolute;bottom:-2px;left:-5px;border:6px solid transparent;border-top:9px solid #c3cadb;border-bottom:0}
+/* section pages */
+.sec .field{position:absolute;left:0;top:0;bottom:0;width:600px;background:var(--cf);color:#fff;padding:64px 72px}
+.sec .field small{font-size:22px;font-weight:600;opacity:.75}
+.sec .field h1{font-size:76px;margin-top:6px;color:#fff}
+.sec .field p{font-size:22px;margin:12px 0 0;opacity:.88}
+.sec .art{position:absolute;left:72px;top:372px;width:460px;height:240px}
+.sec .right{position:absolute;left:672px;right:72px;top:64px}
+.sec h2{font-size:40px;margin-top:0}
+.learn{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:12px}
+.learn li{display:flex;gap:14px;align-items:center;font-size:19px;padding:12px 16px;border-radius:12px;background:var(--zone)}
+.learn li span{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:21px;background:var(--cb);color:var(--c);flex:none}
+.track{position:absolute;left:672px;right:72px;bottom:72px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.track div{font-size:13.5px;font-weight:600;color:var(--muted)}
+.track div::before{content:"";display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:8px}
+.track .done::before{background:color-mix(in srgb,var(--c) 35%,#fff)}
+.track .on{color:var(--c)}.track .on::before{background:var(--c)}
+.sec .foot span:first-child{color:rgba(255,255,255,.7)}
+.sec .w2{border-color:#fff!important;background:rgba(255,255,255,.08)!important;box-shadow:none!important}
+.sec .lbl{position:absolute;font-size:15px;font-weight:600;color:#fff;opacity:.9}
+</style>
+</head>
+<body>
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-browser" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 9h20M5.5 6.5h.01M8 6.5h.01"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 14h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM7 6.5h.01M7 17.5h.01"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></symbol>
+<symbol id="i-pot" viewBox="0 0 24 24"><path d="M3 11h18M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6M12 4v4M8 5v3M16 5v3"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.3A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+<symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24"><path d="M3 21h18M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M14.5 12h.01"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM8 12.5l3 3 5-6"/></symbol>
+<symbol id="i-searchx" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3M8.5 8.5l5 5M13.5 8.5l-5 5"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2-1-4-2-5-1 4-4 6-4 11 0 4.3 3 7 7 7z"/></symbol>
+<symbol id="i-unplug" viewBox="0 0 24 24"><path d="M9 2v4M15 2v4M6 6h12v4a6 6 0 0 1-12 0zM12 16v6M3 3l18 18"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4zM14 5v14"/></symbol>
+<symbol id="i-plate" viewBox="0 0 24 24"><path d="M2 18h20M4 15h16M5 15a7 7 0 0 1 14 0M12 6v2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L20 7"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M8 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2h11v2a3 3 0 0 0 3 3M8 3a3 3 0 0 0-3 3v10M11 8h5M11 12h5"/></symbol>
+<symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M2 21h20M9 21v-7h6v7"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM10 10h4v4h-4zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+<symbol id="i-term" viewBox="0 0 24 24"><path d="M4 17l6-5-6-5M12 19h8"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 16a3 3 0 0 1 6 0M14 9h4M14 13h4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.8-1.2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H7a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19z"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"/></symbol>
+<symbol id="i-disk" viewBox="0 0 24 24"><path d="M22 12H2M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6zM6 16h.01M10 16h.01"/></symbol>
+<symbol id="i-ram" viewBox="0 0 24 24"><path d="M2 7h20v10H2zM6 17v3M10 17v3M14 17v3M18 17v3M6 10v4M10 10v4M14 10v4M18 10v4"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><path d="M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M3 21v-5h5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><path d="M6 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 16h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+</svg>
+<div id="progress"></div>
+<div id="stage">
+<!-- ===================== 1 封面 ===================== -->
+<style>
+.cover h1{font-size:60px;margin-top:18px}
+.cover .lead{max-width:520px}
+.stairs{position:absolute;left:72px;top:372px;width:520px;display:grid;gap:14px}
+.st{display:flex;align-items:center;gap:16px;padding:14px 18px;border:1.5px solid var(--line);border-radius:14px;background:#fff}
+.st:nth-child(2){margin-left:28px}.st:nth-child(3){margin-left:56px}
+.st .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:24px;color:var(--k);background:var(--kb)}
+.st b{display:block;font-size:18px}
+.st small{display:block;font-size:14px;color:var(--muted);line-height:1.4}
+.st em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:var(--k);border:1.5px solid currentColor;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.k1{--k:var(--http);--kb:var(--http-bg)}.k2{--k:var(--sysd);--kb:var(--sysd-bg)}.k3{--k:var(--ngx);--kb:var(--ngx-bg)}
+.arch{position:absolute;left:640px;top:92px;width:568px;height:560px;background:var(--zone);border-radius:22px}
+.arch .frame{position:absolute;left:186px;top:110px;width:360px;height:300px;border:2.5px dashed var(--sysd);border-radius:20px;background:rgba(10,138,87,.05)}
+.arch .flab{position:absolute;left:16px;top:12px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--sysd)}
+.arch .flab svg{font-size:18px;animation:spin 6s linear infinite}
+.gate{position:absolute;left:212px;top:188px;width:112px;height:118px;border-radius:16px;background:var(--ngx);color:#fff;display:grid;place-items:center;align-content:center;gap:4px;box-shadow:0 6px 0 rgba(107,47,214,.25);z-index:2}
+.gate svg{font-size:40px}
+.gate b{font-size:16px}
+.logc{position:absolute;left:350px;top:440px;width:196px;padding:10px 12px;border:2px solid var(--log);border-radius:12px;background:#fff;font-size:12px}
+.logc header{display:flex;gap:6px;align-items:center;font-weight:700;color:var(--log);font-size:13px;margin-bottom:4px}
+.logc p{margin:0;line-height:1.6;white-space:nowrap}
+.cover .pkt.req{background:var(--http);left:150px;top:240px}
+.cover .pkt.res{background:var(--sysd);left:150px;top:240px}
+.slide.play .cover-anim .req{animation:hopR 4s ease-in-out infinite 1.4s}
+.slide.play .cover-anim .res{animation:hopL 4s ease-in-out infinite 1.4s}
+@keyframes hopR{0%{opacity:0;transform:none}5%{opacity:1}42%{opacity:1;transform:translateX(250px)}48%,100%{opacity:0;transform:translateX(250px)}}
+@keyframes hopL{0%,50%{opacity:0;transform:translateX(250px)}55%{opacity:1}92%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.slide.play .logc p{animation:fade .4s both}
+.slide.play .logc p:nth-of-type(1){animation-delay:2.6s}.slide.play .logc p:nth-of-type(2){animation-delay:3.4s}
+</style>
+<section class="slide cover" data-layer="intro" data-title="封面">
+  <span class="tag a" style="--d:.05s"><svg class="i"><use href="#i-play"/></svg>零基礎入門教材</span>
+  <h1 class="a" style="--d:.15s">從 HTTP Server<br>到網站服務架構</h1>
+  <p class="lead a" style="--d:.3s">讓一個網站從「手動執行」，一步步變成可以長期對外服務的系統。</p>
+  <div class="stairs">
+    <div class="st k1 a" style="--d:.5s"><span class="ic"><svg class="i"><use href="#i-browser"/></svg></span><div><b>第一層　HTTP Server</b><small>讓網頁可以被存取</small></div><em>入門</em></div>
+    <div class="st k2 a" style="--d:.65s"><span class="ic"><svg class="i"><use href="#i-gear"/></svg></span><div><b>第二層　systemd</b><small>開機自啟動、持續運作、自動記錄 log</small></div><em>進階</em></div>
+    <div class="st k3 a" style="--d:.8s"><span class="ic"><svg class="i"><use href="#i-gate"/></svg></span><div><b>第三層　Nginx 反向代理</b><small>統一入口，把請求分配給對的服務</small></div><em>架構</em></div>
+  </div>
+  <div class="arch a fade cover-anim" style="--d:.4s">
+    <div class="win" style="left:20px;top:192px;width:130px;height:104px"><i></i><div class="ln"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:75%"></div></div>
+    <div class="cap" style="left:20px;top:306px;width:130px">瀏覽器</div>
+    <div class="frame"><div class="flab"><svg class="i"><use href="#i-gear"/></svg>systemd 負責管理</div></div>
+    <div class="wire" style="left:150px;top:246px;width:62px"></div>
+    <div class="wire" style="left:324px;top:246px;width:68px"></div>
+    <div class="gate"><svg class="i"><use href="#i-gate"/></svg><b>Nginx</b></div>
+    <div class="srv" style="left:392px;top:176px;width:126px"><span></span><span></span><span></span></div>
+    <div class="cap" style="left:380px;top:322px;width:150px">HTTP Server</div>
+    <div class="wire" style="left:455px;top:352px;width:0;height:88px;border-top:0;border-left:2.5px dashed var(--log)"></div>
+    <div class="logc"><header><svg class="i"><use href="#i-log"/></svg>log 紀錄</header><p class="mono">GET / 200</p><p class="mono">GET /abc 404</p></div>
+    <div class="pkt req"></div><div class="pkt res"></div>
+    <div style="position:absolute;left:24px;top:470px;width:300px;font-size:14px;color:var(--muted);line-height:1.5">課程最後會完成這個架構：<br><span style="color:var(--http)">●</span> 請求　<span style="color:var(--sysd)">●</span> 回應</div>
+  </div>
+  <div class="foot"><span>從 HTTP Server 到網站服務架構</span><span class="pn"></span></div>
+</section>
+
+<!-- ===================== 第一層 大標 ===================== -->
+<style>
+.sa1 .w2 i{border-color:#fff!important;background:rgba(255,255,255,.15)!important}
+.sa1 .w2 .ln{background:rgba(255,255,255,.35)!important}
+.sa1 .srv span{border-color:#fff;background:rgba(255,255,255,.08);box-shadow:none}
+.sa1 .srv span::after{background:repeating-linear-gradient(90deg,rgba(255,255,255,.45) 0 10px,transparent 10px 14px)}
+.sa1 .wire{border-color:rgba(255,255,255,.5)}
+.sa1 .pkt{width:16px;height:16px;background:#fff}
+.slide.play .sa1 .req{animation:goR 3.2s ease-in-out infinite 1s}
+.slide.play .sa1 .res{animation:goL 3.2s ease-in-out infinite 1s;background:#9ef0c8}
+@keyframes goR{0%{opacity:0;transform:none}6%{opacity:1}44%{opacity:1;transform:translateX(150px)}50%,100%{opacity:0;transform:translateX(150px)}}
+@keyframes goL{0%,50%{opacity:0;transform:translateX(150px)}56%{opacity:1}94%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+</style>
+<section class="slide sec" data-layer="http" data-title="第一層：HTTP Server">
+  <div class="field">
+    <small class="a" style="--d:.05s">第一層</small>
+    <h1 class="a" style="--d:.15s">HTTP Server</h1>
+    <p class="a" style="--d:.25s">讓網頁可以被存取</p>
+    <div class="art a fade sa1" style="--d:.5s">
+      <div class="win w2" style="left:0;top:30px;width:150px;height:118px"><i></i><div class="ln"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:75%"></div></div>
+      <div class="lbl" style="left:0;top:162px;width:150px;text-align:center">瀏覽器</div>
+      <div class="wire" style="left:150px;top:88px;width:166px"></div>
+      <div class="lbl" style="left:180px;top:52px">Request →</div>
+      <div class="lbl" style="left:172px;top:104px">← Response</div>
+      <div class="srv" style="left:316px;top:20px;width:136px"><span></span><span></span><span></span></div>
+      <div class="lbl" style="left:316px;top:162px;width:136px;text-align:center">HTTP Server</div>
+      <div class="pkt req" style="left:158px;top:81px"></div><div class="pkt res" style="left:158px;top:81px"></div>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">如何讓別人存取<br>我的網頁？</h2>
+    <ul class="learn stg" data-d=".5">
+      <li><span><svg class="i"><use href="#i-pot"/></svg></span>網站像一間餐廳：Client、Server 與 HTTP</li>
+      <li><span><svg class="i"><use href="#i-swap"/></svg></span>請求與回應實際長什麼樣子</li>
+      <li><span><svg class="i"><use href="#i-link"/></svg></span>拆解一個網址：IP 與 Port</li>
+      <li><span><svg class="i"><use href="#i-term"/></svg></span>動手啟動第一個 HTTP Server</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="on">第一層 HTTP Server</div><div>第二層 systemd</div><div>第三層 Nginx</div><div>收尾</div></div>
+</section>
+<!-- ===================== 3 餐廳比喻 ===================== -->
+<style>
+.map{position:absolute;left:72px;top:190px;width:660px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);align-items:center}
+.cell{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:var(--zone);height:68px}
+.cell .ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font-size:22px;flex:none}
+.cell b{font-size:18px;display:block;line-height:1.25}
+.cell small{font-size:13.5px;color:var(--muted);display:block;line-height:1.3}
+.tech .ic{background:var(--http-bg);color:var(--http)}
+.food{background:#fff;border:1.5px solid var(--line)}
+.food .ic{background:var(--log-bg);color:var(--log)}
+.row .arr{height:2px;margin:0 8px;background:var(--line);position:relative}
+.row .arr::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid #b7c0d6;border-right:0}
+.scene{position:absolute;left:772px;top:190px;width:436px;height:470px;border-radius:22px;background:var(--log-bg)}
+.who{position:absolute;top:150px;z-index:1;width:120px;text-align:center;font-weight:700;font-size:17px}
+.who .bub{width:104px;height:104px;margin:0 auto 10px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:48px;box-shadow:0 6px 0 rgba(201,106,0,.15)}
+.who small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+.lane{position:absolute;left:150px;width:136px;border-top:2.5px dashed rgba(201,106,0,.45)}
+.say{position:absolute;left:0;right:0;text-align:center;font-size:15px;font-weight:700}
+.tok{position:absolute;left:150px;width:36px;height:36px;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:20px;opacity:0;box-shadow:0 3px 0 rgba(13,18,34,.1)}
+.chip{position:absolute;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:700;white-space:nowrap;opacity:0;box-shadow:0 3px 0 rgba(13,18,34,.08)}
+.chip svg{font-size:16px}
+.slide.play .scene-anim .req{animation:tkR 4.4s ease-in-out infinite 1.2s}
+.slide.play .scene-anim .res{animation:tkL 4.4s ease-in-out infinite 1.2s}
+@keyframes tkR{0%{opacity:0;transform:none}6%{opacity:1}40%{opacity:1;transform:translateX(100px)}46%,100%{opacity:0;transform:translateX(100px)}}
+@keyframes tkL{0%,50%{opacity:0;transform:translateX(100px)}56%{opacity:1}90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}
+.scene p{position:absolute;left:28px;right:28px;bottom:22px;margin:0;font-size:15px;line-height:1.55;color:var(--ink)}
+</style>
+<section class="slide" data-layer="http" data-title="把網站想成一間餐廳">
+  <span class="tag a"><svg class="i"><use href="#i-browser"/></svg>第一層 · 先講觀念</span>
+  <h2 class="a" style="--d:.1s">把網站想成一間餐廳</h2>
+  <div class="map">
+    <div class="row a" style="--d:.3s"><div class="cell tech"><span class="ic"><svg class="i"><use href="#i-browser"/></svg></span><div><b>瀏覽器</b><small>客戶端</small></div></div><div class="arr"></div><div class="cell food"><span class="ic"><svg class="i"><use href="#i-user"/></svg></span><div><b>客人</b></div></div></div>
+    <div class="row a" style="--d:.42s"><div class="cell tech"><span class="ic"><svg class="i"><use href="#i-swap"/></svg></span><div><b>HTTP</b><small>溝通協定</small></div></div><div class="arr"></div><div class="cell food"><span class="ic"><svg class="i"><use href="#i-chat"/></svg></span><div><b>點餐用的共同語言</b></div></div></div>
+    <div class="row a" style="--d:.54s"><div class="cell tech"><span class="ic"><svg class="i"><use href="#i-server"/></svg></span><div><b>HTTP Server</b><small>伺服器端</small></div></div><div class="arr"></div><div class="cell food"><span class="ic"><svg class="i"><use href="#i-pot"/></svg></span><div><b>廚房</b><small>接單後出餐</small></div></div></div>
+    <div class="row a" style="--d:.66s"><div class="cell tech"><span class="ic"><svg class="i"><use href="#i-globe"/></svg></span><div><b>IP 位址</b><small>例如 192.168.1.100</small></div></div><div class="arr"></div><div class="cell food"><span class="ic"><svg class="i"><use href="#i-pin"/></svg></span><div><b>餐廳地址</b></div></div></div>
+    <div class="row a" style="--d:.78s"><div class="cell tech"><span class="ic"><svg class="i"><use href="#i-hash"/></svg></span><div><b>Port（埠）</b><small>例如 8000</small></div></div><div class="arr"></div><div class="cell food"><span class="ic"><svg class="i"><use href="#i-door"/></svg></span><div><b>櫃檯編號</b><small>同一棟樓裡的不同櫃檯</small></div></div></div>
+  </div>
+  <div class="scene a fade scene-anim" style="--d:.5s">
+    <div class="who" style="left:30px"><div class="bub" style="color:var(--http)"><svg class="i"><use href="#i-user"/></svg></div>客人<small>瀏覽器</small></div>
+    <div class="who" style="left:286px"><div class="bub" style="color:var(--log)"><svg class="i"><use href="#i-pot"/></svg></div>廚房<small>HTTP Server</small></div>
+    <div class="say" style="top:96px;color:var(--http)">Request：我要 /menu　→</div>
+    <div class="say" style="top:312px;color:var(--sysd)">←　Response：200 + 餐點</div>
+    <div class="lane" style="top:184px"></div><div class="lane" style="top:224px"></div>
+    <div class="tok req" style="top:166px;color:var(--http)"><svg class="i"><use href="#i-ticket"/></svg></div>
+    <div class="tok res" style="top:206px;color:var(--sysd)"><svg class="i"><use href="#i-plate"/></svg></div>
+    <p>客人送出<b style="color:var(--http)">請求（Request）</b>，<br>廚房送回<b style="color:var(--sysd)">回應（Response）</b>。<br>一來一回，就是一次 HTTP 溝通。</p>
+  </div>
+  <div class="foot"><span>從 HTTP Server 到網站服務架構</span><span class="pn"></span></div>
+</section>
+
+<!-- ===================== 4 狀態碼 ===================== -->
+<style>
+.codes{position:absolute;left:72px;right:72px;top:236px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.sc{border-radius:18px;background:#fff;border:1.5px solid var(--line);overflow:hidden}
+.sc .top{background:var(--sb);color:var(--s);padding:20px 22px 16px;display:flex;justify-content:space-between;align-items:flex-start}
+.sc .scn{font:700 64px/1 "Space Grotesk",sans-serif;letter-spacing:-.02em}
+.sc .top svg{font-size:34px;margin-top:6px}
+.sc .nm{font:600 14px "Space Grotesk",sans-serif;margin-top:6px;display:block}
+.sc .bd{padding:16px 22px 20px}
+.sc .bd b{display:block;font-size:20px}
+.sc .bd small{display:block;font-size:15px;color:var(--muted);margin-top:4px}
+.sc .badge{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;font-weight:700;color:var(--ngx);background:var(--ngx-bg);padding:4px 10px;border-radius:999px}
+.s2{--s:var(--sysd);--sb:var(--sysd-bg)}.s4{--s:var(--log);--sb:var(--log-bg)}.s5{--s:var(--red);--sb:var(--red-bg)}.s6{--s:var(--ngx);--sb:var(--ngx-bg)}
+.scale{position:absolute;left:72px;right:72px;top:560px;display:flex;align-items:center;gap:14px;font-size:16px;flex-wrap:wrap}
+.scale span{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:var(--zone)}
+.scale b{font-family:"Space Grotesk",sans-serif}
+</style>
+<section class="slide" data-layer="http" data-title="HTTP 狀態碼">
+  <span class="tag a"><svg class="i"><use href="#i-browser"/></svg>第一層 · 先講觀念</span>
+  <h2 class="a" style="--d:.1s">廚房的回覆：HTTP 狀態碼</h2>
+  <p class="lead a" style="--d:.2s">每一份回應都會帶一個三位數字，告訴客人這次點餐的結果。</p>
+  <div class="codes">
+    <div class="sc s2 a" style="--d:.35s"><div class="top"><div><span class="scn">200</span><span class="nm">OK</span></div><svg class="i"><use href="#i-ok"/></svg></div><div class="bd"><b>餐點送上了</b><small>成功</small></div></div>
+    <div class="sc s4 a" style="--d:.5s"><div class="top"><div><span class="scn">404</span><span class="nm">Not Found</span></div><svg class="i"><use href="#i-searchx"/></svg></div><div class="bd"><b>沒有這道菜</b><small>找不到</small></div></div>
+    <div class="sc s5 a" style="--d:.65s"><div class="top"><div><span class="scn">500</span><span class="nm">Internal Server Error</span></div><svg class="i"><use href="#i-flame"/></svg></div><div class="bd"><b>廚房出事了</b><small>伺服器錯誤</small></div></div>
+    <div class="sc s6 a" style="--d:.8s"><div class="top"><div><span class="scn">502</span><span class="nm">Bad Gateway</span></div><svg class="i"><use href="#i-unplug"/></svg></div><div class="bd"><b>櫃檯找不到廚房</b><small>中間人聯絡不到後端</small><span class="badge"><svg class="i"><use href="#i-gate"/></svg>第三層會遇到</span></div></div>
+  </div>
+  <div class="scale a" style="--d:1s">
+    <span><b style="color:var(--sysd)">2xx</b>成功</span>
+    <span><b style="color:var(--log)">4xx</b>客人端的問題</span>
+    <span><b style="color:var(--red)">5xx</b>伺服器端的問題</span>
+  </div>
+  <div class="foot"><span>從 HTTP Server 到網站服務架構</span><span class="pn"></span></div>
+</section>
+
+<!-- ===================== 5 請求與回應 ===================== -->
+<style>
+.flow{position:absolute;left:72px;right:72px;top:178px;height:150px}
+.node{position:absolute;top:0;width:300px;display:flex;gap:14px;align-items:flex-start}
+.node .ic{width:58px;height:58px;border-radius:14px;display:grid;place-items:center;font-size:30px;flex:none}
+.node b{font-size:19px;display:block}
+.node small{font-size:14px;color:var(--muted);display:block;line-height:1.45}
+.flow .ln2{position:absolute;left:250px;right:330px;height:0;border-top:2.5px solid var(--line)}
+.flow .ln2::after{content:"";position:absolute;top:-7px;border:6px solid transparent}
+.flow .l1{top:18px}.flow .l1::after{right:-2px;border-left:9px solid var(--line);border-right:0}
+.flow .l2{top:62px}.flow .l2::after{left:-2px;border-right:9px solid var(--line);border-left:0}
+.flow .tx{position:absolute;left:250px;right:330px;text-align:center;font-size:14px;font-weight:700}
+.flow .pk{position:absolute;left:250px;width:14px;height:14px;border-radius:50%;opacity:0}
+.slide.play .flow .p1{animation:fl1 3.6s ease-in-out infinite 1s}
+.slide.play .flow .p2{animation:fl2 3.6s ease-in-out infinite 1s}
+@keyframes fl1{0%{opacity:0;transform:none}6%{opacity:1}42%{opacity:1;transform:translateX(536px)}48%,100%{opacity:0;transform:translateX(536px)}}
+@keyframes fl2{0%,50%{opacity:0;transform:translateX(536px)}56%{opacity:1}92%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.n5{position:absolute;left:72px;right:72px;top:290px;display:flex;align-items:center;gap:10px;font-size:16px;padding:10px 16px;border-radius:12px;background:var(--http-bg);color:var(--ink)}
+.n5 svg{color:var(--http);font-size:20px}
+.codes2{position:absolute;left:72px;right:72px;top:358px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 250px;gap:18px;align-items:start}
+.code{border-radius:14px;background:#0f1630;color:#e6ebff;overflow:hidden}
+.code header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;font-size:13px;color:#aab4d6;background:#151e3d}
+.code pre{margin:0;padding:14px 16px;font-size:15px;line-height:1.65;overflow-x:auto;white-space:pre}
+.cp{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:#aab4d6;font:600 12px "Noto Sans TC",sans-serif;padding:6px 8px;border-radius:8px;cursor:pointer}
+.cp:hover{background:rgba(255,255,255,.08);color:#fff}
+.cp:focus-visible{outline:2px solid #8fb0ff}
+.cp svg{font-size:15px}
+.cp .t{display:none}
+.cp.ok{color:#7ee2b0}.cp.ok .t{display:inline}
+.cp.ok .c1{display:none}.cp .c2{display:none}.cp.ok .c2{display:block}
+.hm{color:#8fb0ff;font-weight:600}.hp{color:#ffd27a}.hv{color:#9aa6cc}.hh{color:#c7a6ff}.hs{color:#7ee2b0;font-weight:600}.hb{color:#ffb3b8}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px 16px 14px;font-size:12.5px;color:#c4cce8;border-top:1px solid rgba(255,255,255,.08)}
+.legend i{font-style:normal;font-weight:700}
+.rend .win{position:relative;width:250px;height:178px}
+.rend .win div{padding:18px 16px;font:900 30px/1.1 "Noto Sans TC",sans-serif}
+.rend small{display:block;font-size:14px;color:var(--muted);margin-top:12px;line-height:1.45}
+.arrow-r{position:absolute;left:-16px;top:80px;color:var(--muted);font-size:18px}
+</style>
+<section class="slide" data-layer="http" data-title="請求與回應">
+  <span class="tag a"><svg class="i"><use href="#i-swap"/></svg>第一層 · 請求與回應</span>
+  <h2 class="a" style="--d:.1s">請求和回應，實際長什麼樣子</h2>
+  <div class="flow a fade" style="--d:.25s">
+    <div class="node" style="left:0"><span class="ic" style="background:var(--http-bg);color:var(--http)"><svg class="i"><use href="#i-browser"/></svg></span><div><b>Client（客戶端）</b><small>提出需求的程式<br>例如瀏覽器、curl</small></div></div>
+    <div class="ln2 l1"></div><div class="ln2 l2"></div>
+    <div class="tx" style="top:-6px;color:var(--http)">HTTP Request（請求）→</div>
+    <div class="tx" style="top:70px;color:var(--sysd)">← HTTP Response（回應）</div>
+    <div class="tx" style="top:29px;font-size:13px;color:var(--muted);font-weight:500"><span style="background:#fff;padding:0 10px">雙方都遵守 HTTP 這套溝通規則</span></div>
+    <div class="pk p1" style="top:12px;background:var(--http)"></div><div class="pk p2" style="top:56px;background:var(--sysd)"></div>
+    <div class="node" style="right:0;width:310px;left:auto"><span class="ic" style="background:var(--sysd-bg);color:var(--sysd)"><svg class="i"><use href="#i-cpu"/></svg></span><div><b>Server（伺服器端）</b><small>接收需求並提供資料的程式</small></div></div>
+  </div>
+  <div class="n5 a" style="--d:.45s"><svg class="i"><use href="#i-info"/></svg><span><b>HTTP Server 不一定是一台獨立的電腦</b>，它可以只是電腦上正在執行的一個程式。</span></div>
+  <div class="codes2">
+    <div class="code a" style="--d:.6s"><header><span>瀏覽器送出的請求</span></header>
+<pre><span class="hm">GET</span> <span class="hp">/index.html</span> <span class="hv">HTTP/1.1</span>
+<span class="hh">Host:</span> localhost:8000</pre>
+      <div class="legend"><span><i class="hm">GET</i> 動作：我要拿資料</span><span><i class="hp">/index.html</i> 要哪個資源</span><span><i class="hh">Host</i> 要找哪個網站</span></div></div>
+    <div class="code a" style="--d:.9s"><header><span>伺服器回傳的回應（省略部分標頭）</span></header>
+<pre><span class="hv">HTTP/1.1</span> <span class="hs">200 OK</span>
+<span class="hh">Content-Type:</span> text/html
+
+<span class="hb">&lt;h1&gt;Hello World&lt;/h1&gt;</span></pre>
+      <div class="legend"><span><i class="hs">200 OK</i> 狀態碼</span><span><i class="hh">Content-Type</i> 內容類型</span><span><i class="hb">空行之後</i> 真正的內容</span></div></div>
+    <div class="rend a" style="--d:1.2s;position:relative"><span class="arrow-r"><svg class="i"><use href="#i-right"/></svg></span><div class="win"><i></i><div>Hello World</div></div><small>瀏覽器收到 HTML 後，會把它畫成網頁，不會直接顯示原始文字。</small></div>
+  </div>
+  <div class="foot"><span>從 HTTP Server 到網站服務架構</span><span class="pn"></span></div>
+</section>
+
+<!-- ===================== 拆解網址 ===================== -->
+<style>
+.url{display:grid;grid-template-columns:1fr 1.55fr .9fr 1.35fr;gap:8px 8px;margin-top:6px}
+.seg{border-radius:14px;padding:18px 10px;text-align:center;font:600 34px/1 "JetBrains Mono",monospace;background:var(--kb);color:var(--k);border:2px solid color-mix(in srgb,var(--k) 30%,transparent);transition:background-color .5s,color .5s,border-color .5s;white-space:nowrap}
+.ky{--k:#9a7400;--kb:#fff5c2}
+.segc{border-radius:14px;padding:16px 18px;background:#fff;border:1.5px solid var(--line);position:relative;transition:border-color .5s}
+.segc::before{content:"";position:absolute;left:50%;top:-10px;width:2px;height:10px;background:var(--k);transition:background .5s}
+.segc b{display:block;font-size:19px;color:var(--k);transition:color .5s}
+.segc .en{font:600 13px "Space Grotesk",sans-serif;color:var(--muted)}
+.segc p{margin:8px 0 0;font-size:16px;line-height:1.45}
+.segc .ana{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:15px;color:var(--log);font-weight:600}
+.sw1 .v1,.sw2 .v1{display:none}
+.on1 .sw1 .v0,.on2 .sw2 .v0{display:none}
+.on1 .sw1 .v1,.on2 .sw2 .v1{display:revert;animation:pop .5s both}
+.on2 .sw2{--k:var(--sysd);--kb:var(--sysd-bg)}
+.slide.play .url .seg{animation:glow 1.4s ease-in-out 1 both}
+.slide.play .url>div:nth-child(1) .seg{animation-delay:1.3s}.slide.play .url>div:nth-child(2) .seg{animation-delay:1.6s}.slide.play .url>div:nth-child(3) .seg{animation-delay:1.9s}.slide.play .url>div:nth-child(4) .seg{animation-delay:2.2s}
+.slide.play.on1 .url .sw1 .seg,.slide.play.on2 .url .sw2 .seg{animation:glow2 1.2s ease-in-out both;animation-delay:0s}
+@keyframes glow{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--k) 25%,transparent)}}
+@keyframes glow2{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--k) 30%,transparent)}}
+.seg{position:relative}
+.pseg{display:grid;transition:background-color .45s 1s,color .45s 1s,border-color .45s 1s}
+.pseg>span{grid-area:1/1;opacity:0;transition:opacity .45s 1s}
+.pseg .p0{opacity:1}
+.on1 .pseg .p0{opacity:0}.on1 .pseg .p1{opacity:1}
+.on2 .pseg .p1{opacity:0}.on2 .pseg .p2{opacity:1}
+.on1 .pseg{background:#fffdf3;color:#c9ad45;border-color:#efe2a6}
+.pseg small{position:absolute;right:8px;top:6px;font:700 11px "Noto Sans TC",sans-serif;color:#fff;background:#d8b62e;border-radius:6px;padding:1px 6px}
+.pcard{display:grid}
+.pcard>div{grid-area:1/1;opacity:0;transition:opacity .45s 1s}
+.pcard .c0{opacity:1}
+.on1 .pcard .c0{opacity:0}.on1 .pcard .c1{opacity:1}
+.slide.play.on1 .url .pseg{animation:glow2 1.2s ease-in-out 1s both}
+.slide.play.on2 .url .pseg{animation:glow3 1.2s ease-in-out 1s both}
+@keyframes glow3{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--k) 30%,transparent)}}
+.phint{display:grid;margin-top:10px;grid-column:1/-1}
+.phint>div{grid-area:1/1;display:flex;align-items:center;gap:12px;padding:12px 18px;border-radius:14px;background:#fff5c2;color:#6b5200;font-size:17px;opacity:0;transform:translateY(8px);transition:opacity .45s 1s,transform .45s 1s}
+.phint>div svg{font-size:22px;color:#b08a00;flex:none}
+.phint b{font:700 20px "JetBrains Mono",monospace;color:#8a6a00}
+.on1:not(.on2) .phint .h1,.on2 .phint .h2{opacity:1;transform:none}
+</style>
+<section class="slide" data-layer="http" data-title="拆解一個網址" data-steps="2">
+  <span class="tag a"><svg class="i"><use href="#i-link"/></svg>第一層 · 網址</span>
+  <h2 class="a" style="--d:.1s">拆解一個網址</h2>
+  <p class="lead a" style="--d:.2s">網址就是一張完整的點餐單：用什麼語言、去哪間店、找哪個櫃檯、點哪道菜。</p>
+  <div class="body" style="top:232px">
+    <div class="url">
+      <div class="a pop sw2 kg" style="--d:.35s"><div class="seg"><span class="v0">http://</span><span class="v1">https://</span></div></div>
+      <div class="a pop sw1 kh" style="--d:.5s"><div class="seg"><span class="v0">192.168.1.100</span><span class="v1">www.example.com</span></div></div>
+      <div class="a pop ky" style="--d:.65s"><div class="seg pseg"><span class="p0">:8000</span><span class="p1">:80<small>預設</small></span><span class="p2">:443<small>預設</small></span></div></div>
+      <div class="a pop kl" style="--d:.8s"><div class="seg">/index.html</div></div>
+      <div class="segc sw2 kg a" style="--d:1s"><div class="v0"><b>協定</b><span class="en">Protocol</span><p>用什麼語言溝通</p><div class="ana"><svg class="i"><use href="#i-chat"/></svg>點餐用的語言</div></div><div class="v1"><b>協定：HTTPS</b><span class="en">HTTP + 加密</span><p>加密過的 HTTP，傳輸內容別人看不到</p><div class="ana"><svg class="i"><use href="#i-lock"/></svg>在包廂裡點餐</div></div></div>
+      <div class="segc sw1 kh a" style="--d:1.12s"><div class="v0"><b>IP 位址</b><span class="en">IP Address</span><p>要連到哪台電腦</p><div class="ana"><svg class="i"><use href="#i-pin"/></svg>餐廳地址</div></div><div class="v1"><b>網域</b><span class="en">Domain</span><p>好記的名字，DNS 會幫你查出對應的 IP</p><div class="ana"><svg class="i"><use href="#i-pin"/></svg>餐廳的招牌名稱</div></div></div>
+      <div class="segc ky pcard a" style="--d:1.24s"><div class="c0"><b>Port</b><span class="en">連接埠</span><p>要找這台電腦上的哪個服務</p><div class="ana"><svg class="i"><use href="#i-door"/></svg>櫃檯編號</div></div><div class="c1"><b>Port：省略</b><span class="en">用預設值</span><p>網址裡不用寫，瀏覽器會自動補上</p><div class="ana"><svg class="i"><use href="#i-door"/></svg>直接走正門</div></div></div>
+      <div class="segc kl a" style="--d:1.36s"><b>路徑</b><span class="en">Path</span><p>想要哪個資源</p><div class="ana"><svg class="i"><use href="#i-plate"/></svg>點哪道菜</div></div>
+      <div class="phint">
+        <div class="h1"><svg class="i"><use href="#i-info"/></svg><span>網址沒寫 port 時，<b>http</b> 瀏覽器預設用 <b>80</b></span></div>
+        <div class="h2"><svg class="i"><use href="#i-lock"/></svg><span>網址沒寫 port 時，<b>https</b> 瀏覽器預設用 <b>443</b></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 一台電腦多個服務 ===================== -->
+<style>
+.host{position:relative;width:600px;height:318px}
+.host .box{position:absolute;left:232px;top:0;width:368px;height:318px;border:2.5px dashed #b7c0d6;border-radius:20px;background:var(--zone)}
+.host .box>b{position:absolute;left:18px;top:12px;font-size:14px;color:var(--muted)}
+.prt{position:absolute;left:26px;right:22px;height:62px;border-radius:14px;background:#fff;border:1.5px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 14px}
+.prt code{font:700 18px "JetBrains Mono",monospace!important;background:var(--kb)!important;color:var(--k)!important;border:0!important;padding:6px 10px!important;border-radius:10px!important}
+.prt span{font-size:17px;font-weight:600}
+.host svg.lines{position:absolute;inset:0;width:600px;height:318px;overflow:visible}
+.ports td:nth-child(1){font:700 18px "Space Grotesk",sans-serif;color:var(--c)}
+</style>
+<section class="slide" data-layer="http" data-title="一台電腦，多個服務">
+  <span class="tag a"><svg class="i"><use href="#i-link"/></svg>第一層 · 網址</span>
+  <h2 class="a" style="--d:.1s">一台電腦，可以同時開很多個櫃檯</h2>
+  <div class="body">
+    <div class="cols" style="grid-template-columns:600px minmax(0,1fr);gap:44px">
+      <div class="a fade" style="--d:.3s">
+        <div class="host">
+          <svg class="lines" viewBox="0 0 600 318">
+            <path id="hp1" d="M128 159 C 190 159, 190 88, 258 88" fill="none" stroke="#c3cadb" stroke-width="2.5"/>
+            <path id="hp2" d="M128 159 L 258 162" fill="none" stroke="#c3cadb" stroke-width="2.5"/>
+            <path id="hp3" d="M128 159 C 190 159, 190 238, 258 238" fill="none" stroke="#c3cadb" stroke-width="2.5"/>
+            <circle r="6" fill="var(--http)"><animateMotion dur="2.4s" repeatCount="indefinite" begin="0s"><mpath href="#hp1"/></animateMotion></circle>
+            <circle r="6" fill="var(--sysd)"><animateMotion dur="2.4s" repeatCount="indefinite" begin=".8s"><mpath href="#hp2"/></animateMotion></circle>
+            <circle r="6" fill="var(--log)"><animateMotion dur="2.4s" repeatCount="indefinite" begin="1.6s"><mpath href="#hp3"/></animateMotion></circle>
+          </svg>
+          <div class="win" style="left:0;top:110px;width:128px;height:98px"><i></i><div class="ln"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:75%"></div></div>
+          <div class="cap" style="left:0;top:216px;width:128px">瀏覽器</div>
+          <div class="box"><b>同一台電腦　192.168.1.100</b>
+            <div class="prt kh" style="top:56px"><code>:8000</code><span>個人網站</span></div>
+            <div class="prt ks" style="top:130px"><code>:8001</code><span>API 服務</span></div>
+            <div class="prt kl" style="top:204px"><code>:8002</code><span>管理系統</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="vs">
+        <div class="a" style="--d:.5s">
+          <h4 style="font-size:19px;margin-bottom:6px">常見的 Port</h4>
+          <table class="tbl ports">
+            <tr><th>Port</th><th>用途</th></tr>
+            <tr><td>80</td><td>HTTP 預設<br><span class="small">網址不寫 port 時就是它</span></td></tr>
+            <tr><td>443</td><td>HTTPS 預設</td></tr>
+            <tr><td>8000、8080</td><td>常用於開發測試</td></tr>
+          </table>
+        </div>
+        <p class="small a" style="--d:.8s;margin:4px 0 0;font-size:13.5px"><code>127.0.0.1</code> 是本機自己（loopback），只有這台電腦能連；<code>localhost</code> 通常指向 127.0.0.1；<code>0.0.0.0</code> 代表所有網路介面都聽，其他電腦也能連進來。常見誤會：在 A 電腦打 localhost，連到的是 A 自己，不是伺服器。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 動手 ===================== -->
+<style>
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start}
+.step h4{font-size:18px;margin:2px 0 8px}
+.out .code pre span{display:inline}
+.lg2{display:flex;gap:16px;font-size:14px;color:var(--muted);margin-top:10px}
+.lg2 b{font-family:"JetBrains Mono",monospace}
+.bindx{display:none;color:#ffd27a;font-weight:600}
+.on1 .bindx{display:inline-block;vertical-align:bottom;overflow:hidden;white-space:pre;animation:typein .9s steps(15) .2s both}
+@keyframes typein{from{width:0}to{width:15ch}}
+.bindnote{display:none;margin:8px 0 0;gap:8px;align-items:flex-start;font-size:14.5px;line-height:1.5;padding:8px 12px;border-radius:10px;background:#fff5c2;color:#5c4600}
+.bindnote>svg{font-size:17px;color:#b08a00;margin-top:3px;flex:none}
+.on1 .bindnote{display:flex;animation:rise .5s 1s both}
+</style>
+<section class="slide" data-layer="http" data-title="動手：第一個 HTTP Server" data-steps="1">
+  <span class="tag a"><svg class="i"><use href="#i-term"/></svg>第一層 · 動手</span>
+  <h2 class="a" style="--d:.1s">動手：啟動第一個 HTTP Server</h2>
+  <div class="body" style="top:178px">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) 500px;gap:36px">
+      <div class="vs stg" data-d=".3" style="gap:16px">
+        <div class="step"><span class="num">1</span><div><h4>建立網頁資料夾和首頁</h4>
+          <div class="code sm cmd"><pre>mkdir -p ~/http_lesson
+echo '&lt;h1&gt;Hello 新手！&lt;/h1&gt;' &gt; ~/http_lesson/index.html</pre></div></div></div>
+        <div class="step"><span class="num">2</span><div><h4>在這個資料夾啟動 HTTP Server（Port 8000）</h4>
+          <div class="code sm cmd"><pre>cd ~/http_lesson
+python3 -m http.server 8000<span class="bindx"> --bind 0.0.0.0</span></pre></div>
+          <p class="bindnote"><svg class="i"><use href="#i-info"/></svg><span><code>0.0.0.0</code>：所有網路介面都聽，其他電腦可以用伺服器的 IP 連進來。Python 不寫 <code>--bind</code> 時預設也是這樣，寫出來比較清楚。</span></p></div></div>
+        <div class="step"><span class="num">3</span><div><h4>用瀏覽器打開</h4>
+          <p style="margin:0;font-size:17px"><code>http://伺服器IP:8000</code>　看到網頁就成功了。<br><span class="small">停止 server：在執行它的終端機按 <code>Ctrl+C</code></span></p></div></div>
+      </div>
+      <div class="out">
+        <div class="code term sm a" style="--d:.7s" data-t="另開一個終端機測試（節錄）"><pre class="stg" data-d="1.1" data-s=".35"><span><span class="pr">$</span> curl -v http://localhost:8000</span>
+<span class="hm">&gt; GET / HTTP/1.1</span>
+<span class="hm">&gt; Host: localhost:8000</span>
+<span class="hm">&gt;</span>
+<span class="hs">&lt; HTTP/1.0 200 OK</span>
+<span class="hs">&lt; Content-type: text/html</span>
+<span class="hs">&lt;</span>
+<span class="hb">&lt;h1&gt;Hello 新手！&lt;/h1&gt;</span></pre></div>
+        <div class="lg2 a" style="--d:2s"><span><b class="hm" style="color:var(--http)">&gt;</b> 送出的請求</span><span><b style="color:var(--sysd)">&lt;</b> 收到的回應</span></div>
+        <p class="small a" style="--d:2.2s;margin-top:10px"><code>curl -v</code> 能讓學員親眼看到請求和回應的原文，對照上一頁剛好。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 問題 ===================== -->
+<style>
+.prob{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.prob .card{display:flex;gap:14px;align-items:flex-start;padding:16px 18px}
+.prob .card p{color:var(--ink);font-size:16.5px}
+.loop{position:relative;width:420px;height:340px}
+.lp{position:absolute;left:0;width:300px;height:56px;border-radius:14px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:16.5px;font-weight:600;background:#fff;border:1.5px solid var(--line)}
+.lp svg{font-size:22px}
+.lp.bad{background:var(--red-bg);border-color:transparent;color:var(--red)}
+.lp.ok{background:var(--sysd-bg);border-color:transparent;color:var(--sysd)}
+.loop .dn{position:absolute;left:150px;width:2.5px;background:#c3cadb}
+.loop svg.ret{position:absolute;left:0;top:0;width:420px;height:340px;overflow:visible}
+.slide.play .loop .run{animation:lpm 6s linear 1 1.4s both}
+@keyframes lpm{0%{offset-distance:0%;opacity:1}94%{opacity:1}100%{offset-distance:100%;opacity:0}}
+.loop .run{position:absolute;left:0;top:0;width:14px;height:14px;border-radius:50%;background:var(--red);offset-path:path("M150 28 L150 300 L330 300 L330 28 L300 28");offset-rotate:0deg;opacity:0}
+.bridge{display:flex;align-items:center;gap:14px;margin-top:18px;padding:14px 18px;border-radius:14px;background:var(--sysd-bg);font-size:17px}
+.bridge b{color:var(--sysd)}
+</style>
+<section class="slide" data-layer="http" data-title="這時候會遇到的問題">
+  <span class="tag a"><svg class="i"><use href="#i-alert"/></svg>第一層 · 遇到問題</span>
+  <h2 class="a" style="--d:.1s">網站跑起來了，但很脆弱</h2>
+  <div class="body" style="top:180px">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) 420px;gap:40px">
+      <div>
+        <div class="prob stg" data-d=".3">
+          <div class="card"><span class="ic kr"><svg class="i"><use href="#i-x"/></svg></span><p>按 <code>Ctrl+C</code> 或關掉終端機，server 就停了</p></div>
+          <div class="card"><span class="ic kr"><svg class="i"><use href="#i-power"/></svg></span><p>主機重開機後，要有人手動再啟動一次</p></div>
+          <div class="card"><span class="ic kr"><svg class="i"><use href="#i-alert"/></svg></span><p>程式當掉了沒人知道，也沒人把它叫回來</p></div>
+          <div class="card"><span class="ic kr"><svg class="i"><use href="#i-log"/></svg></span><p>錯誤訊息印在螢幕上，關掉就沒了，事後查不到</p></div>
+        </div>
+        <div class="bridge a" style="--d:1s"><span class="ic ks"><svg class="i"><use href="#i-gear"/></svg></span><span>這等於廚師要老闆一直盯著才肯上班。<br>所以需要一位<b>「店長」</b>：下一層的 systemd。</span></div>
+      </div>
+      <div class="loop a fade" style="--d:.5s">
+        <svg class="ret" viewBox="0 0 420 340"><path d="M300 300 L330 300 L330 28 L300 28" fill="none" stroke="#c3cadb" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M308 22 L300 28 L308 34" fill="none" stroke="#c3cadb" stroke-width="2.5"/><text x="342" y="170" font-size="14" font-weight="600" fill="var(--muted)" writing-mode="tb">有人手動重新啟動</text></svg>
+        <div class="dn" style="top:56px;height:34px"></div><div class="dn" style="top:146px;height:34px"></div><div class="dn" style="top:236px;height:34px"></div>
+        <div class="lp" style="top:0"><svg class="i"><use href="#i-term"/></svg>手動啟動 server</div>
+        <div class="lp ok" style="top:90px"><svg class="i"><use href="#i-ok"/></svg>網站正常運作</div>
+        <div class="lp" style="top:180px"><svg class="i"><use href="#i-search"/></svg>程式還在嗎？</div>
+        <div class="lp bad" style="top:270px"><svg class="i"><use href="#i-x"/></svg>不在了 → 網站掛了</div>
+        <div class="run"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ===================== 第二層 大標 ===================== -->
+<style>
+.sa2 .pw{position:absolute;left:0;top:70px;width:92px;height:92px;border-radius:50%;border:2.5px solid #fff;display:grid;place-items:center;font-size:40px;color:#fff}
+.sa2 .gr{position:absolute;left:150px;top:56px;width:120px;height:120px;display:grid;place-items:center;font-size:110px;color:#9ee6c4}
+.slide.play .sa2 .gr svg{animation:spin 8s linear infinite}
+.sa2 .ln1{position:absolute;left:96px;top:116px;width:52px;border-top:2.5px dashed rgba(255,255,255,.5)}
+.sa2 .svc{position:absolute;left:300px;display:flex;align-items:center;gap:8px;width:170px;padding:7px 12px;border-radius:10px;border:1.5px solid rgba(255,255,255,.4);font:600 14px "JetBrains Mono",monospace;color:#fff}
+.sa2 .svc i{width:9px;height:9px;border-radius:50%;background:#9ee6c4;flex:none}
+.sa2 .svc.me{background:rgba(255,255,255,.14);border-color:#fff}
+.sa2 .cap2{position:absolute;font-size:14px;color:#fff;opacity:.8}
+</style>
+<section class="slide sec" data-layer="sysd" data-title="第二層：systemd">
+  <div class="field">
+    <small class="a" style="--d:.05s">第二層</small>
+    <h1 class="a" style="--d:.15s">systemd</h1>
+    <p class="a" style="--d:.25s">開機自啟動、持續運作、自動記錄 log</p>
+    <div class="art sa2 a fade" style="--d:.45s">
+      <div class="pw"><svg class="i"><use href="#i-power"/></svg></div>
+      <div class="cap2" style="left:0;top:172px;width:92px;text-align:center">電腦開機</div>
+      <div class="ln1"></div>
+      <div class="gr"><svg class="i" style="stroke-width:1.4"><use href="#i-gear"/></svg></div>
+      <div class="cap2" style="left:150px;top:186px;width:120px;text-align:center">systemd</div>
+      <div class="svc a" style="--d:1s;top:20px"><i></i>ssh</div>
+      <div class="svc a" style="--d:1.2s;top:68px"><i></i>資料庫</div>
+      <div class="svc a" style="--d:1.4s;top:116px"><i></i>nginx</div>
+      <div class="svc me a" style="--d:1.6s;top:164px"><i></i>demo-web</div>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">怎麼讓網站自己上班，<br>倒了還會自己爬起來？</h2>
+    <ul class="learn stg" data-d=".5">
+      <li><span><svg class="i"><use href="#i-gear"/></svg></span>認識 systemd：Linux 的大樓總管</li>
+      <li><span><svg class="i"><use href="#i-id"/></svg></span>寫一張員工資料卡：unit file</li>
+      <li><span><svg class="i"><use href="#i-term"/></svg></span>start、enable 與常用指令</li>
+      <li><span><svg class="i"><use href="#i-log"/></svg></span>用 journalctl 查看與保存 log</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">第一層 HTTP Server</div><div class="on">第二層 systemd</div><div>第三層 Nginx</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 2.1 觀念 ===================== -->
+<style>
+.duty{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.duty .card{padding:22px 22px 20px;background:#fff;border:1.5px solid var(--line)}
+.duty .ic{margin-bottom:14px}
+.duty h4{font-size:21px;margin:0}
+.duty p{margin-top:6px!important}
+.duty .tr{display:inline-flex;margin-top:12px;font-size:14px;font-weight:700;color:var(--c);background:var(--cb);padding:4px 10px;border-radius:8px}
+.slide.play .duty .ic{animation:pulse 2.4s ease-in-out infinite}
+.slide.play .duty .card:nth-child(2) .ic{animation-delay:.8s}.slide.play .duty .card:nth-child(3) .ic{animation-delay:1.6s}
+.idc{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:28px;align-items:center;margin-top:22px;padding:18px 22px;border-radius:16px;background:var(--sysd-bg)}
+.idc .big{font-size:20px}
+.idcard{background:#fff;border-radius:14px;border:2px solid var(--sysd);padding:12px 16px;font-size:14px;box-shadow:0 5px 0 rgba(10,138,87,.15)}
+.idcard header{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--sysd);border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:6px}
+.idcard dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0}
+.idcard dt{color:var(--muted)}.idcard dd{margin:0;font-weight:600}
+</style>
+<section class="slide" data-layer="sysd" data-title="systemd 是什麼">
+  <span class="tag a"><svg class="i"><use href="#i-gear"/></svg>第二層 · 觀念</span>
+  <h2 class="a" style="--d:.1s">systemd：Linux 的大樓總管</h2>
+  <p class="lead a" style="--d:.2s">systemd 是 Linux 開機後第一個啟動的程式，負責把其他服務叫起來，並一直看著它們。</p>
+  <div class="body" style="top:226px">
+    <div class="duty stg" data-d=".35">
+      <div class="card"><span class="ic lg"><svg class="i"><use href="#i-power"/></svg></span><h4>開機自動叫人上班</h4><span class="tr">開機自啟動</span></div>
+      <div class="card"><span class="ic lg"><svg class="i"><use href="#i-heart"/></svg></span><h4>有人睡著就叫他起來</h4><span class="tr">自動重啟</span></div>
+      <div class="card"><span class="ic lg"><svg class="i"><use href="#i-book"/></svg></span><h4>把每個人講的話記在日誌本上</h4><span class="tr">journald 自動收集 log</span></div>
+    </div>
+    <div class="idc a" style="--d:.8s">
+      <p class="big" style="margin:0">只要寫一張<span class="hl">「員工資料卡」</span>（unit file）<br>交給它就行。</p>
+      <div class="idcard"><header><svg class="i"><use href="#i-id"/></svg>員工資料卡　demo-web.service</header>
+        <dl><dt>名字</dt><dd>Demo web server</dd><dt>工作內容</dt><dd class="mono" style="font-size:13px">python3 -m http.server 8000</dd><dt>睡著時</dt><dd>3 秒後叫他起來</dd><dt>班表</dt><dd>開機就上班</dd></dl></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.2 不只你的網站 ===================== -->
+<style>
+.mgr{display:grid;grid-template-columns:auto 56px auto 40px minmax(0,1fr);align-items:center}
+.mgr .ar{margin:0 6px 24px}
+.brk{border-left:2.5px solid #c3cadb;border-radius:0;padding-left:0;display:grid;gap:10px}
+.sv{display:flex;align-items:center;gap:10px;position:relative;padding:10px 14px;border-radius:12px;background:var(--zone);font-weight:600;font-size:16px;margin-left:18px}
+.sv::before{content:"";position:absolute;left:-20px;top:50%;width:18px;border-top:2.5px solid #c3cadb}
+.sv .dot{width:9px;height:9px;border-radius:50%;background:#2bb673;animation:blink 1.8s infinite}
+.sv small{margin-left:auto;font:600 12.5px "JetBrains Mono",monospace;color:var(--sysd)}
+.sv.me{background:var(--sysd-bg);outline:2px solid var(--sysd)}
+.slide.play .mgr .gear svg{animation:spin 8s linear infinite}
+.fnt td:first-child{color:var(--sysd)}
+</style>
+<section class="slide" data-layer="sysd" data-title="systemd 管理所有服務">
+  <span class="tag a"><svg class="i"><use href="#i-gear"/></svg>第二層 · 觀念</span>
+  <h2 class="a" style="--d:.1s">systemd 管的不只你的網站</h2>
+  <div class="body" style="top:178px">
+    <div class="cols" style="grid-template-columns:560px minmax(0,1fr);gap:40px">
+      <div class="mgr a fade" style="--d:.3s">
+        <div class="nd kg"><div class="bx sq"><svg class="i"><use href="#i-power"/></svg></div><b>電腦開機</b></div>
+        <div class="ar"><i></i></div>
+        <div class="nd ks gear"><div class="bx"><svg class="i"><use href="#i-gear"/></svg></div><b>systemd</b></div>
+        <div class="ar" style="--dd:1.6s"><i></i></div>
+        <div class="brk stg" data-d=".8">
+          <div class="sv"><span class="dot"></span>SSH 遠端連線<small>active</small></div>
+          <div class="sv"><span class="dot"></span>資料庫<small>active</small></div>
+          <div class="sv"><span class="dot"></span>nginx<small>active</small></div>
+          <div class="sv me"><span class="dot"></span>你的 demo-web<small>active</small></div>
+        </div>
+      </div>
+      <div class="a" style="--d:.5s">
+        <h4 style="font-size:19px;margin-bottom:6px">它提供的四個功能</h4>
+        <table class="tbl fnt">
+          <tr><th>功能</th><th>說明</th></tr>
+          <tr><td>開機自動啟動</td><td>不用每次開機都手動打指令</td></tr>
+          <tr><td>背景執行</td><td>不依賴使用者開著的終端機</td></tr>
+          <tr><td>自動重啟</td><td>程式異常退出時依設定重新啟動</td></tr>
+          <tr><td>日誌記錄</td><td>透過 journald 收集程式輸出</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="note a" style="--d:1.2s;position:absolute;left:0;right:0;bottom:0"><svg class="i"><use href="#i-info"/></svg><span>你平常用的 SSH 也是 systemd 管理的服務。我們要做的，就是把自己的程式也<b>「登記」成一個服務</b>。</span></div>
+  </div>
+</section>
+
+<!-- ===================== 2.4 unit file ===================== -->
+<style>
+.pit .card{display:flex;gap:14px;padding:11px 16px;background:#fff;border:1.5px solid var(--line)}
+.pit h4{font-size:16.5px;margin:0 0 3px}
+.pit p{font-size:14.5px!important}
+</style>
+<section class="slide" data-layer="sysd" data-title="動手：寫 unit file">
+  <span class="tag a"><svg class="i"><use href="#i-id"/></svg>第二層 · 動手</span>
+  <h2 class="a" style="--d:.1s">動手：寫一張 unit file</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:560px minmax(0,1fr);gap:32px">
+      <div class="vs" style="gap:12px">
+        <div class="code sm cmd a" style="--d:.25s" data-t="建立設定檔"><pre>sudo vim /etc/systemd/system/demo-web.service</pre></div>
+        <div class="code sm a" style="--d:.4s" data-t="/etc/systemd/system/demo-web.service"><pre><span class="hh">[Unit]</span>
+<span class="hk">Description</span>=Demo web server
+<span class="hk">After</span>=network.target
+
+<span class="hh">[Service]</span>
+<span class="hk">User</span>=<span class="ph">你的帳號</span>
+<span class="hk">WorkingDirectory</span>=/home/<span class="ph">你的帳號</span>/http_lesson
+<span class="hk">ExecStart</span>=/usr/bin/python3 -u -m http.server 8000
+<span class="hk">Restart</span>=always
+<span class="hk">RestartSec</span>=3
+
+<span class="hh">[Install]</span>
+<span class="hk">WantedBy</span>=multi-user.target</pre></div>
+        <p class="small a" style="--d:.6s;margin:0">vim：按 <code>i</code> 輸入，<code>Esc</code> 離開輸入，<code>:wq</code> 存檔離開；改壞了用 <code>:q!</code> 不存檔離開。</p>
+      </div>
+      <div class="vs pit stg" data-d=".6" style="gap:10px">
+        <h4 style="font-size:19px;margin:0;color:var(--c)">新手常踩的坑</h4>
+        <div class="card"><span class="ic kl"><svg class="i"><use href="#i-user"/></svg></span><div><h4>把「你的帳號」換成自己的帳號</h4><p>用 <code class="run">whoami</code> 查。用自己的帳號執行，才讀得到 <code>~/http_lesson</code>。</p></div></div>
+        <div class="card"><span class="ic kr"><svg class="i"><use href="#i-folder"/></svg></span><div><h4>路徑一定要寫完整</h4><p>systemd 不認得 <code>~</code>，也不知道你平常的 PATH。不確定 python3 在哪可以用 <code class="run">which python3</code> 查。</p></div></div>
+        <div class="card"><span class="ic kl"><svg class="i"><use href="#i-clock"/></svg></span><div><h4><code>python3 -u</code>：輸出不要緩衝</h4><p>少了它，log 可能要累積很久才出現，學員會以為沒有記錄。</p></div></div>
+        <div class="card"><span class="ic kh"><svg class="i"><use href="#i-edit"/></svg></span><div><h4>註解要獨立一行</h4><p>systemd 設定檔不支援寫在設定值後面的 <code>#</code> 註解。</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.5 三個區段 ===================== -->
+<style>
+.doc3{display:grid;gap:10px}
+.band3{border-radius:14px;padding:12px 16px;background:var(--kb);border-left:0}
+.band3 header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.band3 code{font:700 17px "JetBrains Mono",monospace!important;color:var(--k)!important;background:none!important;border:0!important;padding:0!important}
+.band3 b{font-size:17px}
+.band3 p{margin:4px 0 0;font-size:14.5px;color:var(--muted)}
+.band3 .keys{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.band3 .keys span{font:600 12.5px "JetBrains Mono",monospace;background:#fff;border-radius:6px;padding:2px 8px;color:var(--ink)}
+.set td{font-size:14.5px;padding:7px 10px}
+.tg3::after{content:attr(data-tag);margin-left:12px;font:700 11.5px "Noto Sans TC",sans-serif;color:#0f1630;background:var(--tc);padding:2px 8px;border-radius:6px;vertical-align:1px}
+.set td:first-child{font-family:"JetBrains Mono",monospace;font-size:13.5px;color:var(--sysd)}
+</style>
+<section class="slide" data-layer="sysd" data-title="unit file 的三個區段">
+  <span class="tag a"><svg class="i"><use href="#i-id"/></svg>第二層 · 看懂設定</span>
+  <h2 class="a" style="--d:.1s">unit file 的三個區段</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:560px minmax(0,1fr);gap:28px">
+      <div class="vs" style="gap:12px">
+        <div class="code sm cmd a" style="--d:.25s" data-t="建立設定檔"><pre>sudo vim /etc/systemd/system/demo-web.service</pre></div>
+        <div class="code sm a" style="--d:.4s" data-t="/etc/systemd/system/demo-web.service"><pre><span class="hh tg3" data-tag="員工基本資料" style="--tc:var(--http)">[Unit]</span>
+<span class="hk">Description</span>=Demo web server
+<span class="hk">After</span>=network.target
+
+<span class="hh tg3" data-tag="工作內容與規定" style="--tc:#3ccf8e">[Service]</span>
+<span class="hk">User</span>=<span class="ph">你的帳號</span>
+<span class="hk">WorkingDirectory</span>=/home/<span class="ph">你的帳號</span>/http_lesson
+<span class="hk">ExecStart</span>=/usr/bin/python3 -u -m http.server 8000
+<span class="hk">Restart</span>=always
+<span class="hk">RestartSec</span>=3
+
+<span class="hh tg3" data-tag="排在哪個班表" style="--tc:#b28cff">[Install]</span>
+<span class="hk">WantedBy</span>=multi-user.target</pre></div>
+        <p class="small a" style="--d:.6s;margin:0">vim：按 <code>i</code> 輸入，<code>Esc</code> 離開輸入，<code>:wq</code> 存檔離開；改壞了用 <code>:q!</code> 不存檔離開。</p>
+      </div>
+      <table class="tbl set a" style="--d:.5s">
+        <tr><th>設定</th><th>意義</th></tr>
+        <tr><td>Description</td><td>服務的名稱描述</td></tr>
+        <tr><td>After</td><td>啟動<b>順序</b>。<code>network.target</code> 只代表排在網路設定之後，不保證外部網路已經能用</td></tr>
+        <tr><td>User</td><td>用哪個帳號執行；填自己的帳號才讀得到 <code>~/http_lesson</code></td></tr>
+        <tr><td>WorkingDirectory</td><td>工作目錄，http.server 會提供這裡的檔案；要寫完整路徑</td></tr>
+        <tr><td>ExecStart</td><td>原本手動輸入的啟動指令</td></tr>
+        <tr><td>Restart</td><td>什麼情況下要重啟</td></tr>
+        <tr><td>RestartSec</td><td>重啟前等幾秒</td></tr>
+        <tr><td>WantedBy</td><td>啟用後掛在哪個啟動目標</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.5 Restart ===================== -->
+<style>
+.mx{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);border-radius:16px;overflow:hidden;border:1.5px solid var(--line)}
+.mx>div{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;font-size:16.5px}
+.mx .h{background:var(--zone);display:block}
+.mx .h code{font-size:17px}
+.mx .h small{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
+.mx .y,.mx .n{justify-content:center;font-size:28px}
+.mx .y{color:var(--sysd)}.mx .n{color:var(--red)}
+.mx>div:nth-last-child(-n+3){border-bottom:0}
+.rs{display:flex;align-items:center;margin-top:24px;padding:16px 22px;border-radius:16px;background:var(--zone)}
+.rs .nd .bx{width:56px;height:56px;font-size:26px;border-radius:14px}
+</style>
+<section class="slide" data-layer="sysd" data-title="Restart 設定">
+  <span class="tag a"><svg class="i"><use href="#i-heart"/></svg>第二層 · 看懂設定</span>
+  <h2 class="a" style="--d:.1s">Restart：倒下時要不要叫他起來？</h2>
+  <div class="body" style="top:176px">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) 360px;gap:28px">
+      <div>
+        <div class="mx a" style="--d:.25s">
+          <div class="h">狀況</div>
+          <div class="h"><code>always</code><small>不管怎麼結束都重啟<br>（本範例使用）</small></div>
+          <div class="h"><code>on-failure</code><small>只有異常退出<br>（當掉、錯誤碼）才重啟</small></div>
+          <div>程式當掉、被強制終止</div><div class="y a pop" style="--d:.6s"><svg class="i"><use href="#i-ok"/></svg></div><div class="y a pop" style="--d:.7s"><svg class="i"><use href="#i-ok"/></svg></div>
+          <div>程式自己正常結束</div><div class="y a pop" style="--d:.85s"><svg class="i"><use href="#i-ok"/></svg></div><div class="n a pop" style="--d:.95s"><svg class="i"><use href="#i-x"/></svg></div>
+          <div>管理員下 <code>systemctl stop</code></div><div class="n a pop" style="--d:1.1s"><svg class="i"><use href="#i-x"/></svg></div><div class="n a pop" style="--d:1.2s"><svg class="i"><use href="#i-x"/></svg></div>
+        </div>
+        <div class="rs a" style="--d:1.4s">
+          <div class="nd kr"><div class="bx"><svg class="i"><use href="#i-zap"/></svg></div><b>程式當掉</b></div>
+          <div class="ar" style="--dot:var(--log);--dd:1.8s"><b>等 3 秒（RestartSec）</b><i></i></div>
+          <div class="nd ks"><div class="bx"><svg class="i"><use href="#i-refresh"/></svg></div><b>自動重新啟動</b></div>
+        </div>
+      </div>
+      <div class="vs stg" data-d=".8">
+        <div class="note"><svg class="i"><use href="#i-info"/></svg><span>不管哪一種，<b>管理員自己下 <code>systemctl stop</code> 都不會觸發重啟</b>。店長叫你下班，不會再把你叫回來。</span></div>
+        <div class="note warn"><svg class="i"><use href="#i-alert"/></svg><span>systemd 有啟動頻率限制：短時間內連續失敗太多次（預設 10 秒內 5 次），就不再重試，避免無限循環。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.6 常用指令 ===================== -->
+<style>
+.st3{display:flex;align-items:center;padding:16px 18px;border-radius:16px;background:var(--zone)}
+.st3 .nd .bx{width:54px;height:54px;font-size:24px;border-radius:14px}
+.st3 .nd b{font-size:13.5px}
+</style>
+<section class="slide" data-layer="sysd" data-title="systemctl 常用指令">
+  <span class="tag a"><svg class="i"><use href="#i-term"/></svg>第二層 · systemctl 指令</span>
+  <h2 class="a" style="--d:.1s">systemctl：跟總管下指令</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:520px minmax(0,1fr);gap:32px">
+      <div class="code sm cmd a" style="--d:.25s" data-t="建議做成小抄"><pre><span class="cm"># 改過 unit file 之後一定要執行</span>
+sudo systemctl daemon-reload
+<span class="cm"># 設定開機自啟動，並且立刻啟動</span>
+sudo systemctl enable --now demo-web
+<span class="cm"># 看狀態（active (running) 就是正常）</span>
+systemctl status demo-web
+<span class="cm"># 重啟</span>
+sudo systemctl restart demo-web
+<span class="cm"># 停止</span>
+sudo systemctl stop demo-web
+<span class="cm"># 取消開機自啟動</span>
+sudo systemctl disable demo-web</pre></div>
+      <div class="vs" style="gap:16px">
+        <div class="a" style="--d:.45s"><h4 style="font-size:17px;margin-bottom:8px">改了 unit file 之後的順序</h4>
+          <div class="st3">
+            <div class="nd kh"><div class="bx"><svg class="i"><use href="#i-edit"/></svg></div><b>vim 修改</b></div>
+            <div class="ar" style="margin-bottom:22px"><i></i></div>
+            <div class="nd ks"><div class="bx"><svg class="i"><use href="#i-refresh"/></svg></div><b>daemon-reload</b></div>
+            <div class="ar" style="margin-bottom:22px;--dd:1.6s"><i></i></div>
+            <div class="nd ks"><div class="bx"><svg class="i"><use href="#i-power"/></svg></div><b>restart</b></div>
+          </div></div>
+        <div class="code term out xs a" style="--d:.7s" data-t="systemctl status demo-web 的輸出（節錄）"><pre><span class="hs">●</span> demo-web.service - Demo web server
+     Loaded: loaded (/etc/systemd/system/demo-web.service; <span class="hs">enabled</span>)
+     Active: <span class="hs">active (running)</span> since Sat 2026-12-05 22:09:58 CST</pre></div>
+        <p class="small a" style="--d:.9s;margin:0">看到 <b style="color:var(--sysd)">active (running)</b> 就是正常。畫面進入分頁模式時，按 <code>q</code> 離開。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.7 start vs enable ===================== -->
+<style>
+.se{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:16px}
+.se th{font-size:14px;color:var(--muted);text-align:left;padding:0 14px}
+.se td{background:var(--zone);padding:11px 14px}
+.se td:first-child{border-radius:12px 0 0 12px;font-family:"JetBrains Mono",monospace;font-weight:600;white-space:nowrap}
+.se td:last-child{border-radius:0 12px 12px 0}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;white-space:nowrap}
+.pill.go{background:var(--sysd-bg);color:var(--sysd)}.pill.no{background:var(--red-bg);color:var(--red)}.pill.na{color:#a3abbd}
+.se .both td{background:var(--sysd-bg)}
+</style>
+<section class="slide" data-layer="sysd" data-title="start 和 enable 不一樣">
+  <span class="tag a"><svg class="i"><use href="#i-term"/></svg>第二層 · systemctl 指令</span>
+  <h2 class="a" style="--d:.1s">start 和 enable 不一樣</h2>
+  <p class="lead a" style="--d:.2s">新手最容易搞混：一個管「現在」，一個管「以後開機時」。</p>
+  <div class="body" style="top:230px">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) 400px;gap:30px">
+      <table class="se">
+        <thead><tr class="a" style="--d:.25s"><th>指令</th><th>現在</th><th>下次開機</th><th>白話</th></tr></thead>
+        <tbody class="stg" data-d=".35" data-s=".08">
+          <tr><td>start</td><td><span class="pill go">▶ 啟動</span></td><td><span class="pill na">不影響</span></td><td>立刻啟動</td></tr>
+          <tr><td>stop</td><td><span class="pill no">■ 停止</span></td><td><span class="pill na">不影響</span></td><td>現在停，下次開機還是會啟動</td></tr>
+          <tr><td>enable</td><td><span class="pill na">不影響</span></td><td><span class="pill go">✓ 會啟動</span></td><td>登記成開機自動啟動</td></tr>
+          <tr><td>disable</td><td><span class="pill na">不影響</span></td><td><span class="pill no">✗ 不啟動</span></td><td>取消登記，正在跑的不會停</td></tr>
+          <tr class="both"><td>enable --now</td><td><span class="pill go">▶ 啟動</span></td><td><span class="pill go">✓ 會啟動</span></td><td>登記開機自啟動，並立刻啟動</td></tr>
+          <tr class="both" style="--x:1"><td>disable --now</td><td><span class="pill no">■ 停止</span></td><td><span class="pill no">✗ 不啟動</span></td><td>取消登記，並立刻停止</td></tr>
+        </tbody>
+      </table>
+      <div class="vs" style="gap:12px">
+        <h4 class="a" style="--d:.8s;font-size:17px">怎麼確認？</h4>
+        <div class="code sm cmd a" style="--d:.9s"><pre><span class="cm"># 有沒有設定開機自啟動</span>
+systemctl is-enabled demo-web
+<span class="cm"># → enabled / disabled</span>
+
+<span class="cm"># 現在有沒有在跑</span>
+systemctl is-active demo-web
+<span class="cm"># → active / inactive</span></pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.8 log 流程 ===================== -->
+<style>
+.logf{display:flex;align-items:center;padding:24px 26px 10px;border-radius:18px;background:var(--zone);position:relative}
+.logf .nd .bx{width:76px;height:76px}
+.logf .ev{position:absolute;left:50%;transform:translateX(-50%);}
+.terms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}
+.terms .card{background:#fff;border:1.5px solid var(--line);padding:14px 16px}
+.terms code{font-size:15px}
+.terms p{font-size:14.5px!important;margin-top:6px!important}
+.terms .an{display:block;margin-top:8px;font-size:13.5px;font-weight:700;color:var(--log)}
+</style>
+<section class="slide" data-layer="sysd" data-title="log 是怎麼被收集的">
+  <span class="tag a"><svg class="i"><use href="#i-log"/></svg>第二層 · log</span>
+  <h2 class="a" style="--d:.1s">看 log：journald 與 journalctl</h2>
+  <p class="lead a" style="--d:.2s">程式印出來的東西，systemd 會自動收進日誌，不用另外設定。</p>
+  <div class="body" style="top:236px">
+    <div class="logf a fade" style="--d:.3s">
+      <div class="nd kh"><div class="bx"><svg class="i"><use href="#i-cpu"/></svg></div><b>demo-web</b><small>程式本身</small></div>
+      <div class="ar" style="--dot:var(--http)"><b>stdout / stderr</b><i></i></div>
+      <div class="nd kl"><div class="bx"><svg class="i"><use href="#i-book"/></svg></div><b>journald</b><small>日誌本（收集、儲存）</small></div>
+      <div class="ar" style="--dot:var(--log);--dd:1.8s"><b>查詢</b><i></i></div>
+      <div class="nd kl"><div class="bx"><svg class="i"><use href="#i-search"/></svg></div><b>journalctl</b><small>翻日誌本的人</small></div>
+      <div class="ar" style="--dot:var(--log);--dd:2.4s"><i></i></div>
+      <div class="nd kg"><div class="bx"><svg class="i"><use href="#i-user"/></svg></div><b>你</b><small>&nbsp;</small></div>
+    </div>
+    <div class="terms stg" data-d=".7">
+      <div class="card"><code>stdout</code><p>標準輸出：程式的一般輸出，例如 <code>print</code></p></div>
+      <div class="card"><code>stderr</code><p>標準錯誤：程式輸出錯誤訊息的管道</p></div>
+      <div class="card"><code>journald</code><p>在背景收集並儲存日誌的服務，也會記下 systemd 的啟停事件</p><span class="an">日誌本</span></div>
+      <div class="card"><code>journalctl</code><p>查詢日誌的指令</p><span class="an">翻日誌本的人</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.9 log 指令 ===================== -->
+<style>
+.tips .note{font-size:15px;padding:10px 14px}
+.lgl .e404{color:#ffd27a}
+</style>
+<section class="slide" data-layer="sysd" data-title="journalctl 常用指令">
+  <span class="tag a"><svg class="i"><use href="#i-log"/></svg>第二層 · log</span>
+  <h2 class="a" style="--d:.1s">journalctl 常用指令</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:500px minmax(0,1fr);gap:30px">
+      <div class="code sm cmd a" style="--d:.25s"><pre><span class="cm"># 即時追蹤（像 tail -f）</span>
+journalctl -u demo-web -f
+<span class="cm"># 最後 50 行</span>
+journalctl -u demo-web -n 50
+<span class="cm"># 最近一小時</span>
+journalctl -u demo-web --since "1 hour ago"
+<span class="cm"># 只看今天的錯誤</span>
+journalctl -u demo-web --since today -p err
+<span class="cm"># 只看這次開機以來的紀錄</span>
+journalctl -u demo-web -b
+<span class="cm"># 日誌佔用多少空間</span>
+journalctl --disk-usage</pre></div>
+      <div class="vs" style="gap:12px">
+        <div class="code term xs lgl a" style="--d:.5s" data-t="一邊追蹤 log，一邊用另一個終端機 curl（節錄）"><pre class="stg" data-d=".9" data-s=".7"><span><span class="pr">$</span> journalctl -u demo-web -f</span>
+<span>systemd[1]: Started demo-web.service - Demo web server.</span>
+<span>python3[812]: 127.0.0.1 - - "GET / HTTP/1.1" <span class="hs">200</span> -</span>
+<span>python3[812]: 127.0.0.1 - - "GET /abc HTTP/1.1" <span class="e404">404</span> -</span></pre></div>
+        <div class="vs tips stg" data-d="1.4" style="gap:8px">
+          <div class="note"><svg class="i"><use href="#i-info"/></svg><span><code>-u</code> 是 unit（服務）的意思。Ubuntu 預設帳號在 adm 群組，不用 sudo 就能看；看不到紀錄時再加 sudo。</span></div>
+          <div class="note"><svg class="i"><use href="#i-info"/></svg><span>用 <code>-f</code> 追蹤時按 <code>Ctrl+C</code>，只會停止 journalctl，<b>不會停掉網站</b>。</span></div>
+          <div class="note warn"><svg class="i"><use href="#i-alert"/></svg><span>journald 只能記錄程式「說出來」的東西。程式沒印出來的事件，日誌裡也不會有。</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.10 log 保存 ===================== -->
+<style>
+.mem{display:grid;grid-template-columns:1fr 1fr;gap:14px;position:relative}
+.mem .card{background:#fff;border:1.5px solid var(--line);padding:14px 16px;min-height:170px}
+.mem h4{font-size:16px}
+.mem .lines{display:grid;gap:6px;margin-top:10px}
+.mem .lines i{display:block;height:8px;border-radius:4px;background:var(--log);opacity:.55}
+.mem .lines i:nth-child(2){width:80%}.mem .lines i:nth-child(3){width:65%}.mem .lines i:nth-child(4){width:90%}
+.slide.play .mem .vol i{animation:wipe 5s ease-in-out infinite 1s}
+@keyframes wipe{0%,40%{opacity:.55}50%,70%{opacity:0}85%,100%{opacity:.55}}
+.mem .flash{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff;background:var(--red);padding:3px 10px;border-radius:999px;opacity:0;white-space:nowrap}
+.slide.play .mem .flash{animation:fl 5s ease-in-out infinite 1s}
+@keyframes fl{0%,38%{opacity:0}44%,62%{opacity:1}70%,100%{opacity:0}}
+.pn2 ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.6;color:var(--ink)}
+</style>
+<section class="slide" data-layer="sysd" data-title="讓 log 重開機後也留著">
+  <span class="tag a"><svg class="i"><use href="#i-disk"/></svg>第二層 · log</span>
+  <h2 class="a" style="--d:.1s">讓 log 重開機後也留著，並限制大小</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:440px minmax(0,1fr);gap:30px">
+      <div class="vs" style="gap:16px">
+        <p class="a" style="--d:.2s;margin:0;font-size:16.5px">有些系統預設只把 log 放在記憶體裡，<b>重開機就沒了</b>。</p>
+        <div class="mem a fade" style="--d:.35s">
+          <span class="flash">重開機</span>
+          <div class="card vol"><h4 style="display:flex;gap:8px;align-items:center"><span class="ic kr" style="width:34px;height:34px;font-size:18px"><svg class="i"><use href="#i-ram"/></svg></span>記憶體</h4><div class="lines"><i></i><i></i><i></i><i></i></div><p class="small" style="margin-top:10px">重開機後清空</p></div>
+          <div class="card"><h4 style="display:flex;gap:8px;align-items:center"><span class="ic ks" style="width:34px;height:34px;font-size:18px"><svg class="i"><use href="#i-disk"/></svg></span>硬碟</h4><div class="lines"><i></i><i></i><i></i><i></i></div><p class="small" style="margin-top:10px"><code>/var/log/journal/</code> 會保留</p></div>
+        </div>
+        <div class="card pn2 a" style="--d:.9s;padding:12px 16px"><ul>
+          <li>這個設定影響整台主機的日誌，不只 demo-web。</li>
+          <li>有大小上限就會輪替刪除舊紀錄，不等於永久保存。</li>
+          <li>也可以改成建立獨立檔案 <code>/etc/systemd/journald.conf.d/10-persistent.conf</code>，日後比較好管理。</li>
+        </ul></div>
+      </div>
+      <div class="vs" style="gap:12px">
+        <div class="code sm cmd a" style="--d:.3s" data-t="編輯 journald 設定"><pre>sudo vim /etc/systemd/journald.conf</pre></div>
+        <div class="code sm a" style="--d:.45s" data-t="/etc/systemd/journald.conf"><pre><span class="hh">[Journal]</span>
+<span class="cm"># 寫到硬碟，重開機也保留</span>
+<span class="hk">Storage</span>=persistent
+<span class="cm"># 最多用 500MB，超過自動刪舊的</span>
+<span class="hk">SystemMaxUse</span>=500M</pre></div>
+        <p class="small a" style="--d:.55s;margin:0">檔案裡已經有 <code>[Journal]</code> 和被 <code>#</code> 註解掉的預設值，找到這兩行改掉即可。</p>
+        <div class="code sm cmd a" style="--d:.65s" data-t="套用設定"><pre>sudo systemctl restart systemd-journald
+<span class="cm"># 把記憶體裡的暫存日誌立刻寫到硬碟</span>
+sudo journalctl --flush</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2.12 新問題 ===================== -->
+<style>
+.q4{display:grid;gap:10px}
+.q4 .card{display:flex;gap:12px;align-items:center;padding:12px 16px;font-size:16.5px}
+.q4 .ic{width:38px;height:38px;font-size:19px}
+.urls td{font-size:15.5px}
+.urls td:nth-child(2){font:600 14.5px "JetBrains Mono",monospace;color:var(--muted)}
+.nbridge{display:flex;align-items:center;gap:14px;margin-top:16px;padding:14px 18px;border-radius:14px;background:var(--ngx-bg);font-size:17px}
+.nbridge b{color:var(--ngx)}
+</style>
+<section class="slide" data-layer="sysd" data-title="又遇到新問題">
+  <span class="tag a"><svg class="i"><use href="#i-alert"/></svg>第二層 · 遇到問題</span>
+  <h2 class="a" style="--d:.1s">網站會自己上班了，但又有新問題</h2>
+  <div class="body" style="top:176px">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px">
+      <div class="q4 stg" data-d=".3">
+        <div class="card"><span class="ic kr"><svg class="i"><use href="#i-hash"/></svg></span>網址還是 <code>:8000</code>，很醜，一般人只知道打網址</div>
+        <div class="card"><span class="ic kr"><svg class="i"><use href="#i-layers"/></svg></span>三個程式（8000、8001、8002）怎麼共用同一個網址？</div>
+        <div class="card"><span class="ic kr"><svg class="i"><use href="#i-lock"/></svg></span>HTTPS 要在每個程式裡各自處理嗎？</div>
+        <div class="card"><span class="ic kr"><svg class="i"><use href="#i-shield"/></svg></span>程式直接暴露在網路上，安全嗎？</div>
+      </div>
+      <div>
+        <div class="a" style="--d:.6s">
+          <h4 style="font-size:17px;margin-bottom:6px">如果三個服務都直接開放，使用者要記這些網址：</h4>
+          <table class="tbl urls">
+            <tr><th>服務</th><th>網址</th></tr>
+            <tr><td>個人網站</td><td>http://192.168.1.100:8000</td></tr>
+            <tr><td>API</td><td>http://192.168.1.100:8001</td></tr>
+            <tr><td>管理系統</td><td>http://192.168.1.100:8002</td></tr>
+          </table>
+        </div>
+        <div class="nbridge a" style="--d:1s"><span class="ic kn"><svg class="i"><use href="#i-gate"/></svg></span><span>所以需要一位站在大門口的<b>「接待員」</b>：下一層的 Nginx。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ===================== 第三層 大標 ===================== -->
+<section class="slide sec" data-layer="ngx" data-title="第三層：Nginx 反向代理">
+  <div class="field">
+    <small class="a" style="--d:.05s">第三層</small>
+    <h1 class="a" style="--d:.15s">Nginx</h1>
+    <p class="a" style="--d:.25s">反向代理：統一入口，分配請求</p>
+    <div class="art a fade" style="--d:.45s">
+      <svg viewBox="0 0 460 240" width="460" height="240" style="overflow:visible">
+        <g fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.5" stroke-dasharray="7 6">
+          <path id="ni1" d="M52 40 C 120 40, 120 120, 176 120"/><path id="ni2" d="M52 120 L176 120"/><path id="ni3" d="M52 200 C 120 200, 120 120, 176 120"/>
+          <path id="no1" d="M284 120 C 330 120, 330 40, 352 40"/><path id="no2" d="M284 120 L352 120"/><path id="no3" d="M284 120 C 330 120, 330 200, 352 200"/>
+        </g>
+        <g fill="none" stroke="#fff" stroke-width="2.2">
+          <circle cx="30" cy="40" r="22"/><circle cx="30" cy="120" r="22"/><circle cx="30" cy="200" r="22"/>
+        </g>
+        <g fill="#fff"><circle cx="30" cy="34" r="6"/><circle cx="30" cy="114" r="6"/><circle cx="30" cy="194" r="6"/>
+          <path d="M19 52a11 9 0 0 1 22 0z"/><path d="M19 132a11 9 0 0 1 22 0z"/><path d="M19 212a11 9 0 0 1 22 0z"/></g>
+        <rect x="176" y="66" width="108" height="108" rx="18" fill="#fff"/>
+        <path d="M206 150V104l24-14 24 14v46M200 150h60M222 150v-18h16v18" fill="none" stroke="var(--cf)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="230" y="196" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">Nginx :80</text>
+        <g font-family="JetBrains Mono,monospace" font-size="14" font-weight="600">
+          <rect x="352" y="24" width="104" height="32" rx="9" fill="rgba(255,255,255,.12)" stroke="#fff"/><text x="404" y="45" fill="#fff" text-anchor="middle">:8000</text>
+          <rect x="352" y="104" width="104" height="32" rx="9" fill="rgba(255,255,255,.12)" stroke="#fff"/><text x="404" y="125" fill="#fff" text-anchor="middle">:8001</text>
+          <rect x="352" y="184" width="104" height="32" rx="9" fill="rgba(255,255,255,.12)" stroke="#fff"/><text x="404" y="205" fill="#fff" text-anchor="middle">:8002</text>
+        </g>
+        <g fill="#d9c8ff">
+          <circle r="6"><animateMotion dur="3s" repeatCount="indefinite" begin="0s" keyPoints="0;1" keyTimes="0;1"><mpath href="#ni1"/></animateMotion></circle>
+          <circle r="6"><animateMotion dur="3s" repeatCount="indefinite" begin="1s"><mpath href="#ni2"/></animateMotion></circle>
+          <circle r="6"><animateMotion dur="3s" repeatCount="indefinite" begin="2s"><mpath href="#ni3"/></animateMotion></circle>
+        </g>
+        <g fill="#9ee6c4">
+          <circle r="6"><animateMotion dur="3s" repeatCount="indefinite" begin="1.5s"><mpath href="#no1"/></animateMotion></circle>
+          <circle r="6"><animateMotion dur="3s" repeatCount="indefinite" begin="2.5s"><mpath href="#no2"/></animateMotion></circle>
+          <circle r="6"><animateMotion dur="3s" repeatCount="indefinite" begin=".5s"><mpath href="#no3"/></animateMotion></circle>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">怎麼讓所有人<br>都從同一個大門進來？</h2>
+    <ul class="learn stg" data-d=".5">
+      <li><span><svg class="i"><use href="#i-gate"/></svg></span>什麼是反向代理</li>
+      <li><span><svg class="i"><use href="#i-edit"/></svg></span>寫第一份 Nginx 設定</li>
+      <li><span><svg class="i"><use href="#i-route"/></svg></span>Nginx 怎麼決定要轉給誰</li>
+      <li><span><svg class="i"><use href="#i-lock"/></svg></span>log、502 與 Cloudflare HTTPS</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">第一層 HTTP Server</div><div class="done">第二層 systemd</div><div class="on">第三層 Nginx</div><div>收尾</div></div>
+</section>
+
+<!-- ===================== 3.1 觀念 ===================== -->
+<style>
+.rp{position:relative;width:620px;height:400px}
+.rp .frame{position:absolute;left:190px;top:0;width:430px;height:400px;border:2.5px dashed #c9b8f0;border-radius:22px;background:rgba(107,47,214,.04)}
+.rp .frame>b{position:absolute;left:18px;top:12px;font-size:14px;color:var(--ngx)}
+.rp .gt{position:absolute;left:222px;top:140px;width:118px;height:118px;border-radius:18px;background:var(--ngx);color:#fff;display:grid;place-items:center;align-content:center;gap:4px;box-shadow:0 6px 0 rgba(107,47,214,.22)}
+.rp .gt svg{font-size:40px}
+.rp .be{position:absolute;left:410px;width:190px;padding:12px 14px;border-radius:14px;background:#fff;border:1.5px solid var(--line)}
+.rp .be b{display:flex;align-items:center;gap:8px;font-size:16px}
+.rp .be code{display:block;margin-top:4px;font-size:13px}
+.rp .be small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.rp svg.l{position:absolute;inset:0;width:620px;height:400px;overflow:visible}
+.fr .card{padding:16px 18px}
+.fr h4{font-size:18px}
+.fr .card.on{background:var(--ngx-bg)}
+</style>
+<section class="slide" data-layer="ngx" data-title="反向代理的觀念">
+  <span class="tag a"><svg class="i"><use href="#i-gate"/></svg>第三層 · 觀念</span>
+  <h2 class="a" style="--d:.1s">Nginx：站在大門口的接待員</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:620px minmax(0,1fr);gap:36px">
+      <div class="rp a fade" style="--d:.25s">
+        <svg class="l" viewBox="0 0 620 400">
+          <path id="rp0" d="M122 199 L222 199" fill="none" stroke="#c3cadb" stroke-width="2.5"/>
+          <path id="rp1" d="M340 199 C 380 199, 380 102, 410 102" fill="none" stroke="#c3cadb" stroke-width="2.5"/>
+          <path id="rp2" d="M340 199 C 380 199, 380 296, 410 296" fill="none" stroke="#c3cadb" stroke-width="2.5"/>
+          <text x="172" y="188" font-size="13" font-weight="700" fill="var(--muted)" text-anchor="middle">:80 / :443</text>
+          <circle r="6" fill="var(--http)"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#rp0"/></animateMotion></circle>
+          <circle r="6" fill="var(--ngx)"><animateMotion dur="3.2s" repeatCount="indefinite" begin=".8s"><mpath href="#rp1"/></animateMotion></circle>
+          <circle r="6" fill="var(--ngx)"><animateMotion dur="3.2s" repeatCount="indefinite" begin="2.4s"><mpath href="#rp2"/></animateMotion></circle>
+        </svg>
+        <div class="win" style="left:0;top:150px;width:122px;height:96px"><i></i><div class="ln"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:75%"></div></div>
+        <div class="cap" style="left:-10px;top:256px;width:142px">客人（瀏覽器）</div>
+        <div class="frame"><b>主機內部</b></div>
+        <div class="gt"><svg class="i"><use href="#i-gate"/></svg><b>Nginx</b></div>
+        <div class="be" style="top:58px"><b><svg class="i" style="color:var(--http)"><use href="#i-server"/></svg>demo-web</b><code>127.0.0.1:8000</code><small>web.lesson.internal</small></div>
+        <div class="be" style="top:252px"><b><svg class="i" style="color:var(--sysd)"><use href="#i-server"/></svg>api</b><code>127.0.0.1:8001</code><small>api.lesson.internal</small></div>
+        <div style="position:absolute;left:410px;top:350px;font-size:13px;color:var(--sysd);font-weight:600">↑ 這些都由 systemd 管理</div>
+      </div>
+      <div class="vs fr stg" data-d=".5">
+        <div class="card"><h4><span class="ic kg"><svg class="i"><use href="#i-user"/></svg></span>正向代理</h4><p>替<b>「客人」</b>跑腿，例如公司用來上網的 proxy。</p></div>
+        <div class="card on"><h4><span class="ic kn"><svg class="i"><use href="#i-gate"/></svg></span>反向代理</h4><p>替<b>「餐廳」</b>接客。客人只看到大門，不知道後面有幾個廚房。</p></div>
+        <p class="small" style="margin:4px 0 0">代理就是「中間人」，代替某一方傳遞請求與回應。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.1 好處 ===================== -->
+<style>
+.bnw{display:grid;grid-template-columns:330px minmax(0,1fr);gap:26px;height:100%}
+.tabs{display:grid;gap:10px;align-content:start}
+.tabs button{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:600 16.5px "Space Grotesk","Noto Sans TC",sans-serif;color:var(--muted);text-align:left;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
+.tabs button .ic{width:38px;height:38px;font-size:19px;background:var(--zone);color:var(--muted);transition:background .3s,color .3s}
+.tabs button .k{margin-left:auto;font:700 13px "Space Grotesk",sans-serif;color:#b4bccd}
+[data-step="0"] .tabs [data-go="0"],[data-step="1"] .tabs [data-go="1"],[data-step="2"] .tabs [data-go="2"],[data-step="3"] .tabs [data-go="3"],[data-step="4"] .tabs [data-go="4"]{background:var(--ngx-bg);border-color:var(--ngx);color:var(--ink)}
+[data-step="0"] .tabs [data-go="0"] .ic,[data-step="1"] .tabs [data-go="1"] .ic,[data-step="2"] .tabs [data-go="2"] .ic,[data-step="3"] .tabs [data-go="3"] .ic,[data-step="4"] .tabs [data-go="4"] .ic{background:var(--ngx);color:#fff}
+.bpw{position:relative;border-radius:20px;background:var(--zone);overflow:hidden}
+.bp{position:absolute;inset:0;display:none;padding:22px 26px}
+[data-step="0"] .bp0,[data-step="1"] .bp1,[data-step="2"] .bp2,[data-step="3"] .bp3,[data-step="4"] .bp4{display:block;animation:fade .45s both}
+.bp h3{font-size:24px}
+.bp>p{margin:6px 0 0;font-size:16px;color:var(--muted)}
+.dw{position:relative;height:330px;margin-top:14px}
+.dw svg.l{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ubar{position:absolute;left:40px;right:40px;height:66px;border-radius:33px;background:#fff;border:2px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 24px;font:600 25px "JetBrains Mono",monospace;color:var(--ink)}
+.ubar svg{font-size:24px;color:var(--muted)}
+.ubar .pt{color:var(--red);position:relative}
+.ubar .pt::after{content:"";position:absolute;left:-2px;right:-2px;top:50%;height:3px;background:var(--red);transform-origin:left;transform:scaleX(0)}
+[data-step="0"].play .ubar .pt::after{animation:strike .6s ease-out 1s both}
+[data-step="0"].play .ubar .pt{animation:fadeo .5s ease-out 1.8s both}
+@keyframes strike{to{transform:scaleX(1)}}
+@keyframes fadeo{to{opacity:.25}}
+.ubar.good{border-color:var(--sysd);background:var(--sysd-bg)}
+.ubar.good svg{color:var(--sysd)}
+.dlab{position:absolute;font-size:14px;font-weight:600;color:var(--muted)}
+.gbox{position:absolute;display:grid;place-items:center;align-content:center;gap:2px;border-radius:16px;background:var(--ngx);color:#fff;font-weight:700;font-size:14px;box-shadow:0 5px 0 rgba(107,47,214,.2)}
+.gbox svg{font-size:30px}
+.sbox{position:absolute;display:flex;align-items:center;gap:8px;padding:0 12px;height:44px;border-radius:12px;background:#fff;border:1.5px solid var(--line);font-size:14.5px;font-weight:600;white-space:nowrap}
+.sbox code{font-size:12.5px}
+.ubox{position:absolute;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:var(--http-bg);color:var(--http)}
+.lockb{position:absolute;width:26px;height:26px;border-radius:50%;background:#f2b324;color:#fff;display:grid;place-items:center;font-size:14px;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.half{position:absolute;top:0;bottom:0;width:48%;border-radius:16px;background:#fff;padding:14px 16px}
+.half h4{font-size:16px}
+.half small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
+.wall{position:absolute;width:16px;border-radius:8px;background:repeating-linear-gradient(0deg,var(--red) 0 10px,#f39aa0 10px 20px)}
+.shelf{position:absolute;display:flex;gap:6px}
+.shelf span{width:40px;height:46px;border-radius:8px;background:#fff;border:1.5px solid var(--line);display:grid;place-items:center;font:700 10.5px "JetBrains Mono",monospace;color:var(--log)}
+</style>
+<section class="slide" data-layer="ngx" data-title="Nginx 站在大門口的好處" data-steps="4">
+  <span class="tag a"><svg class="i"><use href="#i-gate"/></svg>第三層 · 觀念</span>
+  <h2 class="a" style="--d:.1s">Nginx 站在大門口的五個好處</h2>
+  <div class="body" style="top:172px">
+    <div class="bnw">
+      <div class="tabs stg" data-d=".25" data-s=".06">
+        <button data-go="0"><span class="ic"><svg class="i"><use href="#i-link"/></svg></span>網址不用再加 port<span class="k">1</span></button>
+        <button data-go="1"><span class="ic"><svg class="i"><use href="#i-route"/></svg></span>一個入口，多個服務<span class="k">2</span></button>
+        <button data-go="2"><span class="ic"><svg class="i"><use href="#i-lock"/></svg></span>HTTPS 只設定一次<span class="k">3</span></button>
+        <button data-go="3"><span class="ic"><svg class="i"><use href="#i-shield"/></svg></span>後端比較安全<span class="k">4</span></button>
+        <button data-go="4"><span class="ic"><svg class="i"><use href="#i-zap"/></svg></span>靜態檔案更快<span class="k">5</span></button>
+        <p class="small" style="margin:6px 2px 0">按 → 逐一切換，也可以直接點選。</p>
+      </div>
+      <div class="bpw a fade" style="--d:.4s">
+        <div class="bp bp0">
+          <h3>網址不用再加 port</h3><p>大家統一走 80 / 443，這是瀏覽器的預設值，所以網址可以省略。</p>
+          <div class="dw">
+            <div class="dlab" style="left:44px;top:8px">以前：每個服務要記自己的 port</div>
+            <div class="ubar" style="top:34px"><svg class="i"><use href="#i-globe"/></svg>http://192.168.1.100<span class="pt">:8000</span></div>
+            <svg class="l" viewBox="0 0 700 330"><path d="M350 112 L350 168" stroke="#c3cadb" stroke-width="3" fill="none"/><path d="M340 158 L350 170 L360 158" stroke="#c3cadb" stroke-width="3" fill="none" stroke-linecap="round"/><text x="368" y="146" font-size="14" font-weight="600" style="fill:var(--ngx)">交給 Nginx 在 80 接客</text></svg>
+            <div class="dlab" style="left:44px;top:184px;color:var(--sysd)">現在：直接打名字</div>
+            <div class="ubar good" style="top:210px"><svg class="i"><use href="#i-globe"/></svg>http://lesson.internal</div>
+          </div>
+        </div>
+        <div class="bp bp1">
+          <h3>一個入口，多個服務</h3><p>所有人都從同一個大門進來，Nginx 依網域或路徑分給不同的後端。</p>
+          <div class="dw">
+            <svg class="l" viewBox="0 0 700 330">
+              <path id="b1a" d="M90 165 L250 165 L300 165 C 380 165, 400 55, 470 55" fill="none" stroke="#1f45d6" stroke-width="3"/>
+              <path id="b1b" d="M90 165 L250 165 L300 165 L470 165" fill="none" stroke="#0a8a57" stroke-width="3"/>
+              <path id="b1c" d="M90 165 L250 165 L300 165 C 380 165, 400 275, 470 275" fill="none" stroke="#c96a00" stroke-width="3"/>
+              <circle r="7" fill="#1f45d6"><animateMotion dur="2.7s" repeatCount="indefinite"><mpath href="#b1a"/></animateMotion></circle>
+              <circle r="7" fill="#0a8a57"><animateMotion dur="2.7s" repeatCount="indefinite" begin=".9s"><mpath href="#b1b"/></animateMotion></circle>
+              <circle r="7" fill="#c96a00"><animateMotion dur="2.7s" repeatCount="indefinite" begin="1.8s"><mpath href="#b1c"/></animateMotion></circle>
+            </svg>
+            <div class="ubox" style="left:34px;top:137px"><svg class="i"><use href="#i-users"/></svg></div>
+            <div class="dlab" style="left:18px;top:200px">所有使用者</div>
+            <div class="gbox" style="left:200px;top:115px;width:100px;height:100px"><svg class="i"><use href="#i-gate"/></svg>Nginx</div>
+            <div class="sbox" style="left:470px;top:33px;color:#1f45d6">個人網站 <code>:8000</code></div>
+            <div class="sbox" style="left:470px;top:143px;color:#0a8a57">API <code>:8001</code></div>
+            <div class="sbox" style="left:470px;top:253px;color:#c96a00">管理系統 <code>:8002</code></div>
+          </div>
+        </div>
+        <div class="bp bp2">
+          <h3>HTTPS 只設定一次</h3><p>加密用的憑證集中放在 Nginx，後面的服務不用各自處理。</p>
+          <div class="dw">
+            <div class="half" style="left:0">
+              <h4 style="color:var(--red)">沒有 Nginx</h4><small>每個服務都要各自設定憑證</small>
+              <div class="sbox" style="left:40px;top:90px">個人網站</div><div class="lockb" style="left:150px;top:98px"><svg class="i"><use href="#i-lock"/></svg></div>
+              <div class="sbox" style="left:40px;top:160px">API</div><div class="lockb" style="left:150px;top:168px"><svg class="i"><use href="#i-lock"/></svg></div>
+              <div class="sbox" style="left:40px;top:230px">管理系統</div><div class="lockb" style="left:150px;top:238px"><svg class="i"><use href="#i-lock"/></svg></div>
+              <div class="dlab" style="left:196px;top:170px;color:var(--red);font-size:16px">設定 3 次</div>
+            </div>
+            <div class="half" style="right:0">
+              <h4 style="color:var(--sysd)">有 Nginx</h4><small>憑證只放在大門口</small>
+              <div class="gbox" style="left:26px;top:130px;width:86px;height:86px"><svg class="i"><use href="#i-gate"/></svg>Nginx</div>
+              <div class="lockb" style="left:96px;top:118px;width:34px;height:34px;font-size:18px"><svg class="i"><use href="#i-lock"/></svg></div>
+              <svg class="l" viewBox="0 0 330 330" style="position:absolute;inset:0"><g fill="none" stroke="#c3cadb" stroke-width="2.5"><path d="M112 173 C 150 173, 150 112, 180 112"/><path d="M112 173 L180 182"/><path d="M112 173 C 150 173, 150 252, 180 252"/></g></svg>
+              <div class="sbox" style="left:180px;top:90px">個人網站</div>
+              <div class="sbox" style="left:180px;top:160px">API</div>
+              <div class="sbox" style="left:180px;top:230px">管理系統</div>
+            </div>
+          </div>
+        </div>
+        <div class="bp bp3">
+          <h3>後端比較安全</h3><p>後端只聽 <code>127.0.0.1</code>，外面的人沒辦法繞過大門直接敲後端的門。</p>
+          <div class="dw">
+            <svg class="l" viewBox="0 0 700 330">
+              <path id="b3a" d="M96 80 L260 80" fill="none" stroke="#1f45d6" stroke-width="3"/>
+              <path id="b3b" d="M356 80 C 420 80, 430 165, 500 165" fill="none" stroke="#1f45d6" stroke-width="3"/>
+              <path id="b3c" d="M96 250 C 250 250, 300 200, 380 190" fill="none" stroke="#d9363e" stroke-width="3" stroke-dasharray="8 7"/>
+              <circle r="7" fill="#1f45d6"><animateMotion dur="2.4s" repeatCount="indefinite" path="M96 80 L260 80 L356 80 C 420 80, 430 165, 500 165"/></circle>
+              <circle r="7" fill="#d9363e"><animateMotion dur="2s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.7;1" calcMode="linear"><mpath href="#b3c"/></animateMotion></circle>
+              <text x="160" y="66" font-size="14" font-weight="600" style="fill:var(--http)">走正門 :80</text>
+              <text x="140" y="292" font-size="14" font-weight="600" style="fill:var(--red)">直接敲 :8000</text>
+            </svg>
+            <div class="ubox" style="left:40px;top:52px"><svg class="i"><use href="#i-user"/></svg></div>
+            <div class="ubox" style="left:40px;top:222px;background:var(--red-bg);color:var(--red)"><svg class="i"><use href="#i-user"/></svg></div>
+            <div class="gbox" style="left:260px;top:32px;width:96px;height:96px"><svg class="i"><use href="#i-gate"/></svg>Nginx</div>
+            <div class="wall" style="left:384px;top:150px;height:110px"></div>
+            <div class="lockb" style="left:379px;top:118px;background:var(--red)"><svg class="i"><use href="#i-x"/></svg></div>
+            <div class="sbox" style="left:500px;top:143px;color:var(--sysd)"><svg class="i"><use href="#i-server"/></svg>demo-web <code>127.0.0.1:8000</code></div>
+          </div>
+        </div>
+        <div class="bp bp4">
+          <h3>靜態檔案更快</h3><p>圖片、CSS 這類不會變的檔案，Nginx 自己就能送出，不用麻煩後端。</p>
+          <div class="dw">
+            <svg class="l" viewBox="0 0 700 330">
+              <path id="b4a" d="M96 120 L250 120" fill="none" stroke="#c3cadb" stroke-width="3"/>
+              <path id="b4b" d="M350 120 L500 120" fill="none" stroke="#c3cadb" stroke-width="3"/>
+              <path id="b4c" d="M250 150 C 200 200, 140 200, 96 160" fill="none" stroke="#c96a00" stroke-width="3"/>
+              <circle r="7" fill="#c96a00"><animateMotion dur="1.4s" repeatCount="indefinite" path="M96 120 L250 120 C 230 175, 140 205, 96 160"/></circle>
+              <circle r="7" fill="#1f45d6"><animateMotion dur="3.2s" repeatCount="indefinite" begin=".5s" path="M96 120 L500 120"/></circle>
+              <text x="430" y="104" font-size="13.5" font-weight="600" style="fill:var(--http)" text-anchor="middle">/api/… 交給後端</text>
+              <text x="150" y="226" font-size="13.5" font-weight="600" style="fill:var(--log)" text-anchor="middle">/logo.png 直接回</text>
+            </svg>
+            <div class="ubox" style="left:40px;top:92px"><svg class="i"><use href="#i-user"/></svg></div>
+            <div class="gbox" style="left:250px;top:72px;width:100px;height:96px"><svg class="i"><use href="#i-gate"/></svg>Nginx</div>
+            <div class="shelf" style="left:272px;top:196px"><span>.png</span><span>.css</span><span>.js</span></div>
+            <div class="dlab" style="left:276px;top:250px">Nginx 手邊的檔案</div>
+            <div class="sbox" style="left:500px;top:98px;color:var(--sysd)"><svg class="i"><use href="#i-server"/></svg>後端程式</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.2 代理 ===================== -->
+<style>
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.ba .card{padding:16px 20px 16px}
+.ba h4{font-size:17px}
+.ba .sub{font-size:13.5px;color:var(--muted);margin:2px 0 8px}
+.mini{position:relative;width:500px;height:170px;margin:0 auto}
+.mini>svg{position:absolute;left:0;top:0;width:500px;height:170px;overflow:visible}
+.mini .u,.mini .g{position:absolute;display:grid;place-items:center;border-radius:12px;font-size:22px}
+.mini .u{left:180px;top:60px;width:50px;height:50px;background:var(--http-bg);color:var(--http)}
+.mini .g{left:282px;top:56px;width:58px;height:58px;background:var(--ngx);color:#fff;font-size:26px;z-index:2}
+.mini .gl{position:absolute;left:262px;top:120px;width:98px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ngx)}
+.mini .b{position:absolute;left:408px;width:92px;height:38px;display:grid;place-items:center;border-radius:12px;font:600 14px "JetBrains Mono",monospace;background:#fff;border:1.5px solid var(--line)}
+.mini .b.h{border-color:transparent;color:#fff;background:var(--rc)}
+.mini .uc{position:absolute;left:0;top:66px;width:172px;height:38px;display:grid;place-items:center;border-radius:10px;border:2px solid var(--rc);background:#fff;color:var(--rc);font:600 12px "JetBrains Mono",monospace;white-space:nowrap}
+.mini .uc::after{content:"";position:absolute;right:-9px;top:50%;margin-top:-5px;border:5px solid transparent;border-left:6px solid var(--rc);border-right:0}
+.mini .pk{position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;background:var(--rc);z-index:1}
+.r1{--rc:#1f45d6}.r2{--rc:#0a8a57}.r3{--rc:#c96a00}
+.mini .cyc{opacity:0;transition:opacity .35s}
+[data-step="0"] .mini .r1,[data-step="1"] .mini .r2,[data-step="2"] .mini .r3{opacity:1}
+.mini .pk.cyc{opacity:0;transition:none}
+.slide.play[data-step="0"] .mini .pk.r1,.slide.play[data-step="1"] .mini .pk.r2,.slide.play[data-step="2"] .mini .pk.r3{animation:cyp 2.2s ease-in-out infinite .3s both}
+@keyframes cyp{0%{offset-distance:0%;opacity:0}8%{offset-distance:0%;opacity:1}78%{offset-distance:100%;opacity:1}90%,100%{offset-distance:100%;opacity:0}}
+.ba .sub{display:flex;justify-content:space-between;gap:8px}
+.mini .wo1{offset-path:path("M226 85 C 320 85, 320 25, 402 25")}
+.mini .wo2{offset-path:path("M226 85 L402 85")}
+.mini .wo3{offset-path:path("M226 85 C 320 85, 320 145, 402 145")}
+.mini .wi1{offset-path:path("M226 85 L334 85 C 370 85, 374 25, 402 25")}
+.mini .wi2{offset-path:path("M226 85 L402 85")}
+.mini .wi3{offset-path:path("M226 85 L334 85 C 370 85, 374 145, 402 145")}
+</style>
+<section class="slide" data-layer="ngx" data-title="有沒有反向代理的差別" data-steps="2">
+  <span class="tag a"><svg class="i"><use href="#i-gate"/></svg>第三層 · 觀念</span>
+  <h2 class="a" style="--d:.1s">有沒有反向代理，差在哪？</h2>
+  <div class="body" style="top:176px">
+    <div class="ba">
+      <div class="card a" style="--d:.25s"><h4 style="color:var(--red)">沒有反向代理</h4><p class="sub">同一個網域，靠不同的 port 區分服務</p>
+        <div class="mini">
+          <svg viewBox="0 0 500 170"><g fill="none" stroke="#efc4c7" stroke-width="2.5"><path d="M232 85 C 320 85, 320 25, 408 25"/><path d="M232 85 L408 85"/><path d="M232 85 C 320 85, 320 145, 408 145"/></g>
+            <g fill="none" stroke-width="3.5"><path class="cyc r1" stroke="#1f45d6" d="M232 85 C 320 85, 320 25, 408 25"/><path class="cyc r2" stroke="#0a8a57" d="M232 85 L408 85"/><path class="cyc r3" stroke="#c96a00" d="M232 85 C 320 85, 320 145, 408 145"/></g></svg>
+          <div class="uc cyc r1">lesson.internal:8000</div><div class="uc cyc r2">lesson.internal:8001</div><div class="uc cyc r3">lesson.internal:8002</div>
+          <div class="u"><svg class="i"><use href="#i-user"/></svg></div>
+          <div class="b" style="top:6px">:8000</div><div class="b" style="top:66px">:8001</div><div class="b" style="top:126px">:8002</div>
+          <div class="b h cyc r1" style="top:6px">:8000</div><div class="b h cyc r2" style="top:66px">:8001</div><div class="b h cyc r3" style="top:126px">:8002</div>
+          <div class="pk cyc r1 wo1"></div><div class="pk cyc r2 wo2"></div><div class="pk cyc r3 wo3"></div>
+        </div>
+      </div>
+      <div class="card a" style="--d:.45s;background:var(--ngx-bg)"><h4 style="color:var(--ngx)">有反向代理</h4><p class="sub">不同的網域，都走 Nginx 的 :80，再轉到對的 port</p>
+        <div class="mini">
+          <svg viewBox="0 0 500 170"><g fill="none" stroke="#cdbdf2" stroke-width="2.5"><path d="M232 85 L408 85"/><path d="M340 85 C 372 85, 376 25, 408 25"/><path d="M340 85 C 372 85, 376 145, 408 145"/></g>
+            <g fill="none" stroke-width="3.5"><path class="cyc r1" stroke="#1f45d6" d="M232 85 L340 85 C 372 85, 376 25, 408 25"/><path class="cyc r2" stroke="#0a8a57" d="M232 85 L408 85"/><path class="cyc r3" stroke="#c96a00" d="M232 85 L340 85 C 372 85, 376 145, 408 145"/></g></svg>
+          <div class="uc cyc r1">web.lesson.internal</div><div class="uc cyc r2">api.lesson.internal</div><div class="uc cyc r3">admin.lesson.internal</div>
+          <div class="u"><svg class="i"><use href="#i-user"/></svg></div>
+          <div class="g"><svg class="i"><use href="#i-gate"/></svg></div><div class="gl">Nginx :80</div>
+          <div class="b" style="top:6px">:8000</div><div class="b" style="top:66px">:8001</div><div class="b" style="top:126px">:8002</div>
+          <div class="b h cyc r1" style="top:6px">:8000</div><div class="b h cyc r2" style="top:66px">:8001</div><div class="b h cyc r3" style="top:126px">:8002</div>
+          <div class="pk cyc r1 wi1"></div><div class="pk cyc r2 wi2"></div><div class="pk cyc r3 wi3"></div>
+        </div>
+      </div>
+    </div>
+    <table class="tbl a" style="--d:.7s;margin-top:18px">
+      <tr><th>方式</th><th>使用者怎麼連</th><th>後端怎麼對外</th></tr>
+      <tr><td style="color:var(--red)">沒有反向代理</td><td>網域或 IP 後面要加上各服務的 Port</td><td>每個服務自己面對外界</td></tr>
+      <tr><td style="color:var(--ngx)">有反向代理</td><td>每個服務一個網域，都只連 Nginx 的 80 / 443</td><td>後端只接受內部連線，由 Nginx 轉交</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ===================== 3.4 step1 ===================== -->
+<style>
+.lockv{display:grid;gap:14px}
+.lockv .card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:16px 18px}
+.lockv code{font-size:15px}
+.lockv h4{font-size:17px;margin:0}
+.lockv p{font-size:14.5px!important;margin-top:4px!important}
+.slide.play .lockv .after .ic{animation:pulse 2.2s ease-in-out infinite 1.2s}
+</style>
+<section class="slide" data-layer="ngx" data-title="步驟 1：後端只聽本機">
+  <span class="tag a"><svg class="i"><use href="#i-term"/></svg>第三層 · 動手</span>
+  <h2 class="a" style="--d:.1s">步驟 1：讓後端只聽本機</h2>
+  <div class="body" style="top:172px">
+    <div class="note a" style="--d:.2s;margin-bottom:16px"><svg class="i"><use href="#i-info"/></svg><span>以下假設已經安裝好 Nginx。它本身也是一個 systemd 服務，可以用 <code class="run">systemctl status nginx</code> 確認，第二層學的指令直接用得上。</span></div>
+    <div class="cols" style="grid-template-columns:600px minmax(0,1fr);gap:30px;height:auto">
+      <div class="vs" style="gap:10px">
+        <div class="code sm cmd a" style="--d:.35s" data-t="打開 unit file"><pre>sudo vim /etc/systemd/system/demo-web.service</pre></div>
+        <p class="a" style="--d:.45s;margin:2px 0 0;font-size:15.5px">把 <code>ExecStart</code> 這一行改成：</p>
+        <div class="code sm a" style="--d:.55s" data-t="/etc/systemd/system/demo-web.service"><pre><span class="hk">ExecStart</span>=/usr/bin/python3 -u -m http.server 8000 <span class="hp">--bind 127.0.0.1</span></pre></div>
+        <div class="code sm cmd a" style="--d:.7s" data-t="套用變更"><pre>sudo systemctl daemon-reload
+sudo systemctl restart demo-web</pre></div>
+      </div>
+      <div class="lockv stg" data-d=".6">
+        <div class="card"><span class="ic lg kr"><svg class="i"><use href="#i-unlock"/></svg></span><div><h4>改之前：<code>0.0.0.0</code></h4><p>所有人都能直接敲 8000 號門，繞過大門口的接待員。</p></div></div>
+        <div class="card after" style="background:var(--ngx-bg)"><span class="ic lg kn"><svg class="i"><use href="#i-lock"/></svg></span><div><h4>改之後：<code>127.0.0.1</code></h4><p>只有本機自己（也就是 Nginx）能進來，外面的人只能走正門。</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.4 step2 ===================== -->
+<style>
+.tree{font:500 14.5px/1.9 "JetBrains Mono",monospace;background:var(--zone);border-radius:16px;padding:14px 18px}
+.tree div{white-space:nowrap}
+.tree .me{color:var(--ngx);font-weight:700}
+.tree .tg{font-family:"Noto Sans TC",sans-serif;font-size:12.5px;font-weight:700;border-radius:6px;padding:1px 8px;margin-left:8px}
+.tree .tg.p{background:var(--ngx-bg);color:var(--ngx)}.tree .tg.g{background:#e7eaf2;color:var(--muted)}.tree .tg.w{background:var(--log-bg);color:var(--log)}
+</style>
+<section class="slide" data-layer="ngx" data-title="步驟 2：寫 Nginx 設定檔">
+  <span class="tag a"><svg class="i"><use href="#i-edit"/></svg>第三層 · 動手</span>
+  <h2 class="a" style="--d:.1s">步驟 2：在 conf.d 寫設定檔</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:600px minmax(0,1fr);gap:30px">
+      <div class="vs" style="gap:12px">
+        <div class="code sm cmd a" style="--d:.25s" data-t="建立設定檔"><pre>sudo vim /etc/nginx/conf.d/demo-web.conf</pre></div>
+        <div class="code sm a" style="--d:.4s" data-t="/etc/nginx/conf.d/demo-web.conf"><pre><span class="hh">server</span> {
+    <span class="hk">listen</span> 80;
+    <span class="cm"># 示範用的內部網域</span>
+    <span class="hk">server_name</span> lesson.internal;
+
+    <span class="hh">location</span> / {
+        <span class="hk">proxy_pass</span> <span class="hp">http://127.0.0.1:8000</span>;
+
+        <span class="cm"># 把「原本的客人資訊」轉告後端</span>
+        <span class="hk">proxy_set_header</span> Host              $host;
+        <span class="hk">proxy_set_header</span> X-Real-IP         $remote_addr;
+        <span class="hk">proxy_set_header</span> X-Forwarded-For   $proxy_add_x_forwarded_for;
+        <span class="hk">proxy_set_header</span> X-Forwarded-Proto $scheme;
+    }
+}</pre></div>
+      </div>
+      <div class="vs" style="gap:14px">
+        <h4 class="a" style="--d:.5s;font-size:18px">為什麼放在 conf.d？</h4>
+        <div class="tree a" style="--d:.6s">
+          <div>/etc/nginx/</div>
+          <div>├── nginx.conf <span class="tg g">主設定</span></div>
+          <div>├── conf.d/</div>
+          <div>│&nbsp;&nbsp;&nbsp;└── <span class="me">demo-web.conf</span><span class="tg p">我們寫的</span></div>
+          <div>└── sites-enabled/</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;└── default<span class="tg w">預設歡迎頁</span></div>
+        </div>
+        <p class="a" style="--d:.75s;margin:0;font-size:15.5px">主設定 <code>nginx.conf</code> 會自動讀取 <code>conf.d/</code> 底下所有 <code>.conf</code> 結尾的檔案，<b>放進去、reload 就生效</b>，不用另外建立連結。</p>
+        <p class="small a" style="--d:.85s;margin:0">sites-enabled 裡的 default 是安裝時附的歡迎頁，下一步會處理它。</p>
+        <div class="note a" style="--d:1s;font-size:15px"><svg class="i"><use href="#i-info"/></svg><span><code>lesson.internal</code> 是示範用網域。<code>.internal</code> 保留給內部網路使用，不會和網路上真實的網站撞名。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ===================== 3.5 看懂設定 ===================== -->
+<style>
+.dir td:first-child{font-family:"JetBrains Mono",monospace;font-size:14.5px;color:var(--ngx)}
+.dir td{font-size:15.5px;padding:8px 12px}
+.say2{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:16px;background:var(--ngx-bg);margin-top:14px}
+.say2 p{margin:0;font-size:17px;line-height:1.55}
+.anno{position:relative}
+.anno .mk{position:absolute;left:-14px;width:24px;height:24px;border-radius:50%;background:var(--ngx);color:#fff;font:700 13px/24px "Space Grotesk",sans-serif;text-align:center}
+</style>
+<section class="slide" data-layer="ngx" data-title="看懂 Nginx 設定">
+  <span class="tag a"><svg class="i"><use href="#i-search"/></svg>第三層 · 看懂設定</span>
+  <h2 class="a" style="--d:.1s">看懂這份設定</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:500px minmax(0,1fr);gap:34px">
+      <div class="anno a" style="--d:.25s">
+        <div class="code sm out" data-t="demo-web.conf（精簡）"><pre><span class="hh">server</span> {
+    <span class="hk">listen</span> 80;
+    <span class="hk">server_name</span> lesson.internal;
+
+    <span class="hh">location</span> / {
+        <span class="hk">proxy_pass</span> <span class="hp">http://127.0.0.1:8000</span>;
+        <span class="hk">proxy_set_header</span> ...;
+    }
+}</pre></div>
+        <span class="mk a pop" style="--d:.6s;top:52px">1</span>
+        <span class="mk a pop" style="--d:.7s;top:77px">2</span>
+        <span class="mk a pop" style="--d:.8s;top:101px">3</span>
+        <span class="mk a pop" style="--d:.9s;top:150px">4</span>
+        <span class="mk a pop" style="--d:1s;top:175px">5</span>
+        <span class="mk a pop" style="--d:1.1s;top:199px">6</span>
+      </div>
+      <div>
+        <table class="tbl dir a" style="--d:.45s">
+          <tr><th>設定</th><th>說明</th></tr>
+          <tr><td>① server { }</td><td>一組網站設定（虛擬主機）</td></tr>
+          <tr><td>② listen 80</td><td>在 Port 80 接客</td></tr>
+          <tr><td>③ server_name</td><td>這組設定負責哪個網域</td></tr>
+          <tr><td>④ location /</td><td>符合哪個路徑開頭的請求</td></tr>
+          <tr><td>⑤ proxy_pass</td><td><b>最重要</b>：把請求轉給誰</td></tr>
+          <tr><td>⑥ proxy_set_header</td><td>轉交時附上的額外資訊</td></tr>
+        </table>
+        <div class="say2 a" style="--d:1.2s"><span class="ic lg kn"><svg class="i"><use href="#i-chat"/></svg></span><p><code>proxy_pass http://127.0.0.1:8000;</code><br>白話：「收到這類請求時，請代替客人去問本機 8000 號櫃檯，再把答案拿回來。」</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.5 標頭 ===================== -->
+<style>
+.hd2{display:grid;grid-template-columns:minmax(0,1fr) 470px;gap:28px}
+.scnx{display:grid;gap:12px}
+.scnx .card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:14px 18px}
+.scnx h4{font-size:17px;margin:0 0 4px}
+.scnx p{font-size:15px!important}
+.ticket{position:relative;background:#fffdf6;border:2px solid #e8d9b0;border-radius:6px;padding:18px 20px 16px;box-shadow:0 6px 0 rgba(201,106,0,.12);transform:rotate(-1deg)}
+.ticket::before{content:"";position:absolute;left:0;right:0;top:-2px;height:10px;background:radial-gradient(circle at 6px -2px,transparent 6px,#fffdf6 7px) 0 0/14px 10px repeat-x}
+.ticket header{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--log);border-bottom:2px dashed #e8d9b0;padding-bottom:10px;margin-bottom:6px}
+.trow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px dashed #eee2c4;align-items:baseline}
+.trow:last-of-type{border-bottom:0}
+.trow b{font-size:16px}
+.trow code{font-size:12.5px;background:#fff!important}
+.trow span{font-size:14.5px;color:var(--muted)}
+.trow .v{display:block;font:600 14px "JetBrains Mono",monospace;color:var(--ink);margin-top:2px}
+</style>
+<section class="slide" data-layer="ngx" data-title="轉發標頭">
+  <span class="tag a"><svg class="i"><use href="#i-search"/></svg>第三層 · 看懂設定</span>
+  <h2 class="a" style="--d:.1s">proxy_set_header：在轉交單寫清楚客人是誰</h2>
+  <p class="lead a" style="--d:.2s">接待員把點餐交給廚房時，順便附一張轉交單，寫上客人的資訊。</p>
+  <div class="body" style="top:236px">
+    <div class="hd2">
+      <div class="scnx stg" data-d=".35" data-s=".2">
+        <div class="card" style="background:var(--red-bg)"><span class="ic lg kr"><svg class="i"><use href="#i-x"/></svg></span><div><h4>沒有轉交單</h4><p>廚房只看到「接待員來點餐」，以為所有客人都是同一個人。後端的 log 裡，每一筆都寫著 <code>127.0.0.1</code>。</p></div></div>
+        <div class="card" style="background:var(--sysd-bg)"><span class="ic lg ks"><svg class="i"><use href="#i-ok"/></svg></span><div><h4>有轉交單</h4><p>廚房知道真正的客人是誰、從哪個門進來、要找哪家店。</p></div></div>
+        <div class="note warn"><svg class="i"><use href="#i-alert"/></svg><span>轉交單可以被造假。後端只有在確定是 Nginx 交來的時候，才該相信上面寫的內容。</span></div>
+      </div>
+      <div class="ticket a" style="--d:.6s">
+        <header><svg class="i"><use href="#i-ticket"/></svg>轉交單</header>
+        <div class="trow"><div><code>Host</code></div><div><b>客人要找哪家店</b><span class="v">lesson.internal</span></div></div>
+        <div class="trow"><div><code>X-Real-IP</code></div><div><b>客人是誰</b><span class="v">203.0.113.5</span></div></div>
+        <div class="trow"><div><code>X-Forwarded-For</code></div><div><b>一路經過哪些人轉手</b><span class="v">203.0.113.5</span></div></div>
+        <div class="trow"><div><code>X-Forwarded-Proto</code></div><div><b>客人走一般門還是加密門</b><span class="v">http 或 https</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.8 nginx 怎麼決定 ===================== -->
+<style>
+.pick{display:grid;grid-template-columns:300px 60px minmax(0,1fr);align-items:center;gap:0}
+.reqc{border-radius:16px;background:#0f1630;color:#e6ebff;padding:16px 18px;font:500 15px/1.7 "JetBrains Mono",monospace}
+.reqc .hh{color:#ffd27a;font-weight:700}
+.svl{display:grid;gap:10px}
+.svl .s{display:grid;grid-template-columns:minmax(0,1fr) 30px 170px;align-items:center;gap:8px;padding:10px 14px;border-radius:12px;background:var(--zone);font-size:15.5px;border:2px solid transparent}
+.svl .s code{background:none;border:0;padding:0;font-size:14px}
+.svl .s .to{color:#a3abbd;text-align:center}
+.slide.play .svl .s.hit{animation:rise .7s cubic-bezier(.2,.8,.2,1) both var(--d),hit 4s ease-in-out infinite 1.6s}
+@keyframes hit{0%,15%{border-color:transparent;background:var(--zone)}30%,85%{border-color:var(--ngx);background:var(--ngx-bg)}100%{border-color:transparent;background:var(--zone)}}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.how .card{display:flex;gap:12px;align-items:flex-start;padding:14px 16px}
+.how h4{font-size:16.5px;margin:2px 0 4px}
+.how p{font-size:14.5px!important}
+</style>
+<section class="slide" data-layer="ngx" data-title="Nginx 怎麼決定轉給誰">
+  <span class="tag a"><svg class="i"><use href="#i-route"/></svg>第三層 · 分流</span>
+  <h2 class="a" style="--d:.1s">Nginx 怎麼知道要轉給誰？</h2>
+  <div class="body" style="top:176px">
+    <div class="pick">
+      <div class="reqc a" style="--d:.25s"><span class="cm" style="color:#7f8bb3"># 進來的請求</span><br>GET / HTTP/1.1<br><span class="hh">Host: api.lesson.internal</span></div>
+      <div class="ar a fade" style="--d:.4s;margin:0 8px;--dot:var(--ngx)"><i></i></div>
+      <div class="svl stg" data-d=".5">
+        <div class="s"><code>server_name web.lesson.internal</code><span class="to">→</span><code>127.0.0.1:8000</code></div>
+        <div class="s hit"><code>server_name api.lesson.internal</code><span class="to">→</span><code>127.0.0.1:8001</code></div>
+        <div class="s"><code>server_name admin.lesson.internal</code><span class="to">→</span><code>127.0.0.1:8002</code></div>
+        <div class="s" style="background:#fff;border:1.5px dashed var(--line)"><span class="muted">都不符合</span><span class="to">→</span><span class="muted">預設 server</span></div>
+      </div>
+    </div>
+    <div class="how stg" data-d=".9">
+      <div class="card"><span class="num">1</span><div><h4>看 Host 標頭</h4><p>找符合的 <code>server_name</code></p></div></div>
+      <div class="card"><span class="num">2</span><div><h4>看網址路徑</h4><p>找符合的 <code>location</code></p></div></div>
+      <div class="card"><span class="num">3</span><div><h4>照設定轉過去</h4><p>依 <code>proxy_pass</code> 轉給後端</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.8 多網域 + DNS ===================== -->
+<style>
+.dns{display:grid;gap:10px}
+.dns .card{display:flex;gap:12px;align-items:center;padding:11px 14px;font-size:15.5px}
+.dns .card .ic{width:36px;height:36px;font-size:18px}
+.slogan{margin-top:12px;padding:12px 18px;border-radius:14px;background:var(--ngx);color:#fff;font-size:17px;font-weight:700;line-height:1.5;text-align:center}
+.mdg{position:relative;width:586px;height:400px;border-radius:18px;background:var(--zone)}
+.mdg>svg{position:absolute;inset:0}
+.din{position:absolute;left:10px;width:200px;height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:12px;background:#fff;border:2px solid var(--k);color:var(--k);font:600 12.5px "JetBrains Mono",monospace;white-space:nowrap}
+.din svg{font-size:17px;flex:none}
+.mgate{position:absolute;left:262px;top:140px;width:90px;height:120px;border-radius:18px;background:var(--ngx);color:#fff;display:grid;place-items:center;align-content:center;gap:2px;box-shadow:0 6px 0 rgba(107,47,214,.22)}
+.mgate svg{font-size:34px}.mgate small{font-size:12px;opacity:.85}
+.dout{position:absolute;left:426px;width:150px;height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;white-space:nowrap;border-radius:12px;background:var(--k);color:#fff;font-size:14.5px}
+.dout code{background:rgba(255,255,255,.2)!important;border:0!important;color:#fff!important;font-size:12.5px}
+</style>
+<section class="slide" data-layer="ngx" data-title="多網域設定與 DNS">
+  <span class="tag a"><svg class="i"><use href="#i-route"/></svg>第三層 · 分流</span>
+  <h2 class="a" style="--d:.1s">多個網域，共用同一個 IP 和 Port 80</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:520px minmax(0,1fr);gap:30px">
+      <div class="vs" style="gap:10px">
+        <div class="code sm a" style="--d:.25s" data-t="多網域設定範例"><pre><span class="hh">server</span> {
+    <span class="hk">listen</span> 80;
+    <span class="hk">server_name</span> <span class="hp">web.lesson.internal</span>;
+    <span class="hh">location</span> / { <span class="hk">proxy_pass</span> http://127.0.0.1:8000; }
+}
+<span class="hh">server</span> {
+    <span class="hk">listen</span> 80;
+    <span class="hk">server_name</span> <span class="hp">api.lesson.internal</span>;
+    <span class="hh">location</span> / { <span class="hk">proxy_pass</span> http://127.0.0.1:8001; }
+}
+<span class="hh">server</span> {
+    <span class="hk">listen</span> 80;
+    <span class="hk">server_name</span> <span class="hp">admin.lesson.internal</span>;
+    <span class="hh">location</span> / { <span class="hk">proxy_pass</span> http://127.0.0.1:8002; }
+}</pre></div>
+        <p class="small a" style="--d:.45s;margin:0">三組都聽 Port 80 也不會衝突，因為是同一個 Nginx 在接客，再依網域分流。</p>
+      </div>
+      <div class="a fade" style="--d:.4s">
+        <div class="mdg">
+          <svg viewBox="0 0 586 400" width="586" height="400">
+            <g fill="none" stroke-width="3">
+              <path id="md1" d="M210 64 C 240 64, 240 180, 262 180 L 352 180 C 390 180, 396 64, 426 64" stroke="#1f45d6"/>
+              <path id="md2" d="M210 200 L 426 200" stroke="#0a8a57"/>
+              <path id="md3" d="M210 336 C 240 336, 240 220, 262 220 L 352 220 C 390 220, 396 336, 426 336" stroke="#c96a00"/>
+            </g>
+            <circle r="7" fill="#1f45d6"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#md1"/></animateMotion></circle>
+            <circle r="7" fill="#0a8a57"><animateMotion dur="3s" repeatCount="indefinite" begin="1s"><mpath href="#md2"/></animateMotion></circle>
+            <circle r="7" fill="#c96a00"><animateMotion dur="3s" repeatCount="indefinite" begin="2s"><mpath href="#md3"/></animateMotion></circle>
+          </svg>
+          <div class="din" style="top:42px;--k:#1f45d6"><svg class="i"><use href="#i-browser"/></svg>web.lesson.internal</div>
+          <div class="din" style="top:178px;--k:#0a8a57"><svg class="i"><use href="#i-browser"/></svg>api.lesson.internal</div>
+          <div class="din" style="top:314px;--k:#c96a00"><svg class="i"><use href="#i-browser"/></svg>admin.lesson.internal</div>
+          <div class="mgate"><svg class="i"><use href="#i-gate"/></svg><b>Nginx</b><small>:80</small></div>
+          <div class="dout" style="top:42px;--k:#1f45d6"><b>個人網站</b><code>:8000</code></div>
+          <div class="dout" style="top:178px;--k:#0a8a57"><b>API</b><code>:8001</code></div>
+          <div class="dout" style="top:314px;--k:#c96a00"><b>管理系統</b><code>:8002</code></div>
+        </div>
+        <div class="slogan a" style="--d:1s;margin-top:8px">DNS 負責找到 Nginx，Nginx 負責找到後端。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.6 啟用 ===================== -->
+<style>
+.rl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rl .card{padding:12px 14px}
+.rl code{font-size:14px}
+.rl p{font-size:14px!important;margin-top:4px!important}
+</style>
+<section class="slide" data-layer="ngx" data-title="步驟 3：啟用與測試">
+  <span class="tag a"><svg class="i"><use href="#i-ok"/></svg>第三層 · 動手</span>
+  <h2 class="a" style="--d:.1s">步驟 3：檢查、套用、測試</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:560px minmax(0,1fr);gap:30px">
+      <div class="vs" style="gap:12px">
+        <div class="code sm cmd a" style="--d:.25s" data-t="啟用設定"><pre><span class="cm"># 移除預設的歡迎頁（它只是一個連結）</span>
+sudo rm /etc/nginx/sites-enabled/default
+<span class="cm"># 一定要先測，語法錯了會告訴你第幾行</span>
+sudo nginx -t
+<span class="cm"># 重新讀取設定，不中斷服務</span>
+sudo systemctl reload nginx</pre></div>
+        <div class="code out xs a" style="--d:.5s" data-t="nginx -t 成功時的輸出"><pre>nginx: the configuration file /etc/nginx/nginx.conf <span class="hs">syntax is ok</span>
+nginx: configuration file /etc/nginx/nginx.conf <span class="hs">test is successful</span></pre></div>
+        <div class="code sm cmd a" style="--d:.7s" data-t="告訴 Nginx「我是來找 lesson.internal 的」"><pre>curl -H "Host: lesson.internal" http://127.0.0.1</pre></div>
+      </div>
+      <div class="vs" style="gap:14px">
+        <div class="say2 a" style="--d:.9s;margin:0;background:var(--sysd-bg)"><span class="ic lg ks"><svg class="i"><use href="#i-ok"/></svg></span><p>現在打開 <code>http://伺服器IP</code> 就看得到網頁，<b>不用再加 :8000</b>。</p></div>
+        <h4 class="a" style="--d:1s;font-size:17px">reload 和 restart 差在哪？</h4>
+        <div class="rl stg" data-d="1.1">
+          <div class="card"><code>reload</code><p>讓 Nginx 重讀設定，<b>不中斷服務</b>。改設定用這個就好。</p></div>
+          <div class="card"><code>restart</code><p>完整停止再啟動，連線會短暫中斷。</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.7 hosts ===================== -->
+<style>
+.pb{display:flex;gap:16px;align-items:center;padding:16px 18px;border-radius:16px;background:var(--log-bg)}
+.pb p{margin:0;font-size:16px}
+</style>
+<section class="slide" data-layer="ngx" data-title="用瀏覽器打開測試網域">
+  <span class="tag a"><svg class="i"><use href="#i-book"/></svg>第三層 · 選做</span>
+  <h2 class="a" style="--d:.1s">沒買網域，也能用瀏覽器測試</h2>
+  <div class="body" style="top:172px">
+    <div class="pb a" style="--d:.2s;margin-bottom:16px"><span class="ic lg kl"><svg class="i"><use href="#i-book"/></svg></span><p>用 <code>lesson.internal</code> 示範：修改<b>執行瀏覽器那台電腦</b>的 hosts 檔即可。hosts 檔可以想成本機的<b>私人電話簿</b>：先查它，查不到才去問 DNS。</p></div>
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;height:auto">
+      <div class="vs" style="gap:10px">
+        <div class="code sm cmd a" style="--d:.35s" data-t="Linux / macOS"><pre>sudo vim /etc/hosts</pre></div>
+        <div class="code sm a" style="--d:.5s" data-t="/etc/hosts（擇一加入）"><pre><span class="cm"># 瀏覽器和伺服器是同一台</span>
+127.0.0.1      lesson.internal
+<span class="cm"># 瀏覽器在別台電腦（填伺服器的區網 IP）</span>
+192.168.1.100  lesson.internal</pre></div>
+      </div>
+      <div class="vs stg" data-d=".6">
+        <div class="card"><h4><span class="ic kh"><svg class="i"><use href="#i-browser"/></svg></span>Windows</h4><p>hosts 檔在 <code>C:\Windows\System32\drivers\etc\hosts</code>，需要用系統管理員權限開啟。</p></div>
+        <div class="card"><h4><span class="ic kn"><svg class="i"><use href="#i-info"/></svg></span>教學小技巧</h4><p><code>.internal</code> 是保留給內部網路使用的網域，不會和網路上真實的網站撞名，很適合教學示範。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.10/3.11 log ===================== -->
+<style>
+.lgt td{font-size:15px;padding:8px 12px}
+.lgt td:nth-child(3){font-family:"JetBrains Mono",monospace;font-size:13px;white-space:nowrap}
+.acl{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 16px 12px;font-size:12.5px;color:#c4cce8;border-top:1px solid rgba(255,255,255,.08)}
+</style>
+<section class="slide" data-layer="ngx" data-title="Nginx 與後端的日誌">
+  <span class="tag a"><svg class="i"><use href="#i-log"/></svg>第三層 · log</span>
+  <h2 class="a" style="--d:.1s">出問題時，要看哪一本日誌？</h2>
+  <div class="body" style="top:172px">
+    <div class="code term out xs a" style="--d:.25s" data-t="/var/log/nginx/access.log 的一行（範例）"><pre><span class="hk">203.0.113.5</span> - - <span class="hv">[05/Dec/2026:22:30:01 +0800]</span> <span class="hp">"GET / HTTP/1.1"</span> <span class="hs">200</span> 25 "-" "curl/8.5.0"</pre>
+      <div class="acl"><span><b class="hk">203.0.113.5</b> 誰來的</span><span><b class="hv">[時間]</b> 什麼時候</span><span><b class="hp">"GET /"</b> 要了什麼</span><span><b class="hs">200</b> 回了什麼狀態碼</span></div></div>
+    <table class="tbl lgt a" style="--d:.5s;margin-top:16px">
+      <tr><th>日誌</th><th>看什麼</th><th>指令</th></tr>
+      <tr><td>Nginx Access Log</td><td>所有進來的請求</td><td><code class="run">tail -f /var/log/nginx/access.log</code></td></tr>
+      <tr><td>Nginx Error Log</td><td>Nginx 的錯誤，例如連不到後端</td><td><code class="run">tail -f /var/log/nginx/error.log</code></td></tr>
+      <tr><td>Nginx 服務日誌</td><td>Nginx 啟動、停止的紀錄</td><td><code class="run">journalctl -u nginx</code></td></tr>
+      <tr><td>後端日誌</td><td>demo-web 的輸出</td><td><code class="run">journalctl -u demo-web -f</code></td></tr>
+    </table>
+    <p class="small a" style="--d:.7s;margin-top:10px">Ubuntu 預設帳號在 adm 群組，不用 sudo 就能讀這些日誌；顯示權限不足時再加 sudo。</p>
+  </div>
+</section>
+
+<!-- ===================== 3.12 502 ===================== -->
+<style>
+.f502{position:relative;padding:20px 18px 14px;border-radius:18px;background:var(--zone)}
+.f502 .fl .nd .bx{width:60px;height:60px;font-size:28px;border-radius:16px}
+.f502 .dead{position:relative}
+.f502 .dead .bx{background:var(--red-bg);color:var(--red)}
+.f502 .dead::after{content:"";position:absolute;left:50%;top:30px;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M17 7 7 17M7 7l10 10'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0}
+.slide.play .f502 .dead::after{animation:pop .5s both 1s}
+.f502 .bad{margin-top:14px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--red-bg);color:var(--red);font:700 17px "Space Grotesk",sans-serif}
+.f502 .ar.brk{background:repeating-linear-gradient(90deg,#e7a3a7 0 8px,transparent 8px 13px)}
+.f502 .ar.brk::after{border-left-color:#e7a3a7}
+</style>
+<section class="slide" data-layer="ngx" data-title="現場製造一次 502">
+  <span class="tag a"><svg class="i"><use href="#i-unplug"/></svg>第三層 · 實驗</span>
+  <h2 class="a" style="--d:.1s">現場製造一次 502 Bad Gateway</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:600px minmax(0,1fr);gap:30px">
+      <div class="code sm cmd a" style="--d:.25s" data-t="把三層串起來的最好練習"><pre><span class="cm"># 1. 關掉廚房</span>
+sudo systemctl stop demo-web
+
+<span class="cm"># 2. 接待員還在，但找不到廚房 → 502</span>
+curl -i -H "Host: lesson.internal" http://127.0.0.1
+
+<span class="cm"># 3. 看錯誤原因</span>
+tail -n 20 /var/log/nginx/error.log
+
+<span class="cm"># 4. 叫廚房回來上班，恢復正常</span>
+sudo systemctl start demo-web
+curl -H "Host: lesson.internal" http://127.0.0.1</pre></div>
+      <div class="vs" style="gap:14px">
+        <div class="f502 a fade" style="--d:.45s">
+          <div class="fl">
+            <div class="nd kh"><div class="bx"><svg class="i"><use href="#i-user"/></svg></div><b>curl</b></div>
+            <div class="ar" style="--dot:var(--http)"><i></i></div>
+            <div class="nd kn"><div class="bx"><svg class="i"><use href="#i-gate"/></svg></div><b>Nginx</b><small>正常</small></div>
+            <div class="ar brk"><i style="display:none"></i></div>
+            <div class="nd dead"><div class="bx"><svg class="i"><use href="#i-server"/></svg></div><b>demo-web</b><small>已停止</small></div>
+          </div>
+          <div class="bad a" style="--d:1.4s"><svg class="i"><use href="#i-unplug"/></svg>HTTP/1.1 502 Bad Gateway</div>
+        </div>
+        <div class="code term out xs a" style="--d:1.7s" data-t="error.log 的內容（節錄）"><pre>connect() failed (<span class="hb">111: Connection refused</span>)
+while connecting to upstream,
+upstream: "http://127.0.0.1:8000/"</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3.13 Cloudflare ===================== -->
+<style>
+.cf .fl{padding:12px 12px 0;border-radius:16px;background:var(--zone)}
+.cf .fl .nd .bx{width:48px;height:48px;font-size:22px;border-radius:12px}
+.cf .fl .nd b{font-size:13px}
+.cf .fl .ar{margin:0 6px 22px;min-width:30px}
+.cf .fl .ar>b{font-size:11.5px;bottom:7px}
+.kc{--k:#f38020;--kb:#fff0e3}
+.cfs{display:grid;gap:9px}
+.cfs .s{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:14.5px;line-height:1.5}
+.cfs .s b{color:var(--ink)}
+.cfs .code pre{font-size:12px;padding:8px 12px;line-height:1.5}
+.cfs .code header{padding:3px 6px 3px 12px;font-size:12px}
+.cf .note{font-size:14px;padding:10px 14px}
+</style>
+<section class="slide cf" data-layer="ngx" data-title="用 Cloudflare 加上 HTTPS">
+  <span class="tag a"><svg class="i"><use href="#i-lock"/></svg>第三層 · HTTPS</span>
+  <h2 class="a" style="--d:.1s;font-size:38px">用 Cloudflare 憑證加上 HTTPS</h2>
+  <div class="body" style="top:160px;bottom:66px">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) 540px;gap:26px">
+      <div class="vs" style="gap:12px">
+        <div class="fl a fade" style="--d:.2s">
+          <div class="nd kh"><div class="bx"><svg class="i"><use href="#i-browser"/></svg></div><b>瀏覽器</b></div>
+          <div class="ar" style="--dot:var(--http)"><b>HTTPS</b><i></i></div>
+          <div class="nd kc"><div class="bx"><svg class="i"><use href="#i-cloud"/></svg></div><b>Cloudflare</b></div>
+          <div class="ar" style="--dot:#f38020;--dd:1.6s"><b>HTTPS（Origin 憑證）</b><i></i></div>
+          <div class="nd kn"><div class="bx"><svg class="i"><use href="#i-gate"/></svg></div><b>Nginx :443</b></div>
+          <div class="ar" style="--dot:var(--ngx);--dd:2.2s"><b>HTTP</b><i></i></div>
+          <div class="nd ks"><div class="bx"><svg class="i"><use href="#i-server"/></svg></div><b>demo-web</b></div>
+        </div>
+        <div class="cfs stg" data-d=".35">
+          <div class="s"><span class="num">1</span><div><b>DNS：</b>網域的 A 記錄指向伺服器 IP，並開啟 <b>Proxy（橘色雲朵）</b>。</div></div>
+          <div class="s"><span class="num">2</span><div><b>建立憑證：</b>SSL/TLS → Origin Server → <b>Create Certificate</b>。保持「由 Cloudflare 產生私鑰和 CSR」，主機名稱預設為 <code>example.com</code> 和 <code>*.example.com</code>，效期最長 15 年。</div></div>
+          <div class="s"><span class="num">3</span><div><b>存到伺服器：</b>把畫面上的憑證和私鑰分別貼進兩個檔案。<b>私鑰只會顯示這一次。</b>
+            <div class="code cmd" style="margin-top:6px"><pre>sudo mkdir -p /etc/ssl/cloudflare
+sudo vim /etc/ssl/cloudflare/example.com.pem
+sudo vim /etc/ssl/cloudflare/example.com.key
+sudo chmod 600 /etc/ssl/cloudflare/example.com.key</pre></div></div></div>
+          <div class="s"><span class="num">4</span><div><b>改設定並套用：</b>改好右邊的設定 → <code class="run">sudo nginx -t</code> → <code class="run">sudo systemctl reload nginx</code>，最後在 SSL/TLS 概觀把加密模式設為 <b>Full (strict)</b>。</div></div>
+        </div>
+        <div class="note warn a" style="--d:.9s"><svg class="i"><use href="#i-alert"/></svg><span>Origin 憑證<b>只有 Cloudflare 信任</b>：DNS 要一直保持 Proxy 開啟，直接連伺服器 IP 會看到憑證警告。防火牆記得開放 443。</span></div>
+      </div>
+      <div class="vs" style="gap:10px">
+        <div class="code xs a" style="--d:.5s" data-t="/etc/nginx/conf.d/demo-web.conf"><pre><span class="cm"># 80：全部導向 HTTPS</span>
+<span class="hh">server</span> {
+    <span class="hk">listen</span> 80;
+    <span class="hk">server_name</span> example.com;
+    <span class="hk">return</span> 301 https://$host$request_uri;
+}
+
+<span class="hh">server</span> {
+    <span class="hk">listen</span> <span class="hp">443 ssl</span>;
+    <span class="hk">server_name</span> example.com;
+
+    <span class="hk">ssl_certificate</span>     <span class="hp">/etc/ssl/cloudflare/example.com.pem</span>;
+    <span class="hk">ssl_certificate_key</span> <span class="hp">/etc/ssl/cloudflare/example.com.key</span>;
+
+    <span class="hh">location</span> / {
+        <span class="hk">proxy_pass</span> http://127.0.0.1:8000;
+        <span class="hk">proxy_set_header</span> Host              $host;
+        <span class="hk">proxy_set_header</span> X-Real-IP         $remote_addr;
+        <span class="hk">proxy_set_header</span> X-Forwarded-For   $proxy_add_x_forwarded_for;
+        <span class="hk">proxy_set_header</span> X-Forwarded-Proto $scheme;
+    }
+}</pre></div>
+        <p class="small a" style="--d:.7s;margin:0">Cloudflare 需要真正註冊的網域，這頁用 <code>example.com</code> 代表你自己的網域。</p>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ===================== 收尾 大標 ===================== -->
+<style>
+.ea .w2 i{border-color:#fff!important;background:rgba(255,255,255,.15)!important}
+.ea .w2 .ln{background:rgba(255,255,255,.35)!important}
+.ea .srv span{border-color:#fff;background:rgba(255,255,255,.08);box-shadow:none;height:30px}
+.ea .srv span::before{top:9px}
+.ea .srv span::after{top:11px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.45) 0 8px,transparent 8px 12px)}
+.ea .fr{position:absolute;left:128px;top:0;width:332px;height:170px;border:2px dashed #9ee6c4;border-radius:16px}
+.ea .fr b{position:absolute;left:12px;top:8px;display:flex;gap:6px;align-items:center;font-size:13px;color:#9ee6c4}
+.slide.play .ea .fr b svg{animation:spin 8s linear infinite}
+.ea .g{position:absolute;left:150px;top:48px;width:90px;height:90px;border-radius:16px;border:2px solid #fff;background:rgba(201,184,255,.18);display:grid;place-items:center;align-content:center;gap:2px;color:#fff;font-size:13px;font-weight:700}
+.ea .g svg{font-size:32px}
+.ea .wire{border-color:rgba(255,255,255,.5)}
+.ea .lb{position:absolute;font-size:13px;font-weight:600;color:#fff;opacity:.85;text-align:center}
+.ea .lg{position:absolute;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:2px solid #ffc978;color:#ffc978;font-size:13px;font-weight:700;background:rgba(255,201,120,.08)}
+.ea .vl{position:absolute;width:0;border-left:2px dashed #ffc978}
+.ea .pkt{width:12px;height:12px;background:#fff}
+.slide.play .ea .q1{animation:eaR 3.6s ease-in-out infinite 1s}
+.slide.play .ea .q2{animation:eaL 3.6s ease-in-out infinite 1s;background:#9ee6c4}
+@keyframes eaR{0%{opacity:0;transform:none}6%{opacity:1}44%{opacity:1;transform:translateX(250px)}50%,100%{opacity:0;transform:translateX(250px)}}
+@keyframes eaL{0%,50%{opacity:0;transform:translateX(250px)}56%{opacity:1}94%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+.slide.play .ea .lg{animation:pop .5s both}
+.slide.play .ea .lg.l1{animation-delay:1.6s}.slide.play .ea .lg.l2{animation-delay:2s}
+</style>
+<section class="slide sec" data-layer="end" data-title="收尾：把三層串起來">
+  <div class="field">
+    <small class="a" style="--d:.05s">收尾</small>
+    <h1 class="a" style="--d:.15s">把三層<br>串起來</h1>
+    <div class="art ea a fade" style="--d:.45s;top:360px">
+      <div class="fr"><b><svg class="i"><use href="#i-gear"/></svg>systemd 管理</b></div>
+      <div class="win w2" style="left:0;top:52px;width:104px;height:82px"><i></i><div class="ln"></div><div class="ln" style="width:60%"></div></div>
+      <div class="lb" style="left:0;top:142px;width:104px">瀏覽器</div>
+      <div class="wire" style="left:104px;top:93px;width:46px"></div>
+      <div class="g"><svg class="i"><use href="#i-gate"/></svg>Nginx</div>
+      <div class="wire" style="left:240px;top:93px;width:94px"></div>
+      <div class="srv" style="left:334px;top:40px;width:108px;gap:6px"><span></span><span></span><span></span></div>
+      <div class="lb" style="left:334px;top:142px;width:108px">demo-web</div>
+      <div class="pkt q1" style="left:104px;top:87px"></div><div class="pkt q2" style="left:104px;top:87px"></div>
+      <div class="vl" style="left:195px;top:140px;height:46px"></div>
+      <div class="vl" style="left:388px;top:166px;height:20px"></div>
+      <div class="lg l1" style="left:128px;top:186px"><svg class="i"><use href="#i-log"/></svg>access / error log</div>
+      <div class="lg l2" style="left:322px;top:186px"><svg class="i"><use href="#i-book"/></svg>journald</div>
+    </div>
+  </div>
+  <div class="right">
+    <h2 class="a" style="--d:.3s">三者各管什麼？<br>離上線還差什麼？</h2>
+    <ul class="learn stg" data-d=".5">
+      <li><span><svg class="i"><use href="#i-layers"/></svg></span>三者的職責分工</li>
+      <li><span><svg class="i"><use href="#i-shield"/></svg></span>離正式上線還差什麼</li>
+      <li><span><svg class="i"><use href="#i-ok"/></svg></span>一句話總結三層</li>
+    </ul>
+  </div>
+  <div class="track a fade" style="--d:.9s"><div class="done">第一層 HTTP Server</div><div class="done">第二層 systemd</div><div class="done">第三層 Nginx</div><div class="on">收尾</div></div>
+</section>
+
+<!-- ===================== 4.2 職責 ===================== -->
+<style>
+.path{position:relative;padding:20px 22px 18px;border-radius:18px;background:var(--zone)}
+.path .fl .nd .bx{width:60px;height:60px;font-size:28px;border-radius:16px}
+.path .mg{margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;border:2.5px dashed var(--sysd);color:var(--sysd);font-weight:700;font-size:15.5px;background:#fff}
+.path .mg svg{font-size:24px}
+.slide.play .path .mg svg{animation:spin 8s linear infinite}
+.duty2 td{font-size:15.5px;padding:9px 12px}
+.rmap{position:relative;width:500px;height:440px;border-radius:18px;background:var(--zone)}
+.rn{position:absolute;display:grid;justify-items:center;gap:4px;width:64px}
+.rn .bx{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-size:30px;background:var(--kb);color:var(--k)}
+.rn b{font-size:13.5px;white-space:nowrap}
+.lcard{position:absolute;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:#fff;border:2px solid #e0a54a;color:var(--log)}
+.lcard svg{font-size:20px;flex:none}
+.lcard b{display:block;font-size:13px;color:var(--ink);white-space:nowrap}
+.lcard small{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.lcard.q{border-style:dashed}
+.slide.play .rmap .lcard{animation:pop .5s both 1.2s}
+.mg2{position:absolute;left:16px;right:16px;bottom:14px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;border:2.5px dashed var(--sysd);background:#fff;color:var(--sysd);font-size:14.5px;font-weight:600;line-height:1.45}
+.mg2 svg{font-size:24px;flex:none}
+.slide.play .mg2 svg{animation:spin 8s linear infinite}
+</style>
+<section class="slide" data-layer="end" data-title="三者的職責分工">
+  <span class="tag a"><svg class="i"><use href="#i-layers"/></svg>收尾 · 職責</span>
+  <h2 class="a" style="--d:.1s">三者的職責分工</h2>
+  <div class="body" style="top:172px">
+    <div class="cols" style="grid-template-columns:500px minmax(0,1fr);gap:30px">
+      <div class="vs" style="gap:12px">
+        <div class="rmap a fade" style="--d:.25s">
+          <div class="small" style="position:absolute;left:18px;top:12px;font-weight:600">一個請求走過的路，以及留下的紀錄</div>
+          <svg viewBox="0 0 500 380" width="500" height="380" style="position:absolute;inset:0">
+            <g fill="none" stroke="#c3cadb" stroke-width="2.5"><path id="rq1" d="M98 92 L194 92"/><path id="rq2" d="M262 92 L376 92"/></g>
+            <g fill="none" stroke="#e0a54a" stroke-width="2.5" stroke-dasharray="6 6"><path id="lg1" d="M228 128 L228 196"/><path id="lg2" d="M410 128 L410 196"/><path d="M410 248 L410 270"/></g>
+            <circle r="6" style="fill:var(--http)"><animateMotion dur="2.6s" repeatCount="indefinite" path="M98 92 L194 92 M262 92 L376 92"/></circle>
+            <circle r="6" style="fill:var(--log)"><animateMotion dur="2.6s" repeatCount="indefinite" begin="1.3s"><mpath href="#lg1"/></animateMotion></circle>
+            <circle r="6" style="fill:var(--log)"><animateMotion dur="2.6s" repeatCount="indefinite" begin="1.9s"><mpath href="#lg2"/></animateMotion></circle>
+          </svg>
+          <div class="rn kh" style="left:36px;top:60px"><div class="bx"><svg class="i"><use href="#i-browser"/></svg></div><b>瀏覽器</b></div>
+          <div class="rn kn" style="left:196px;top:60px"><div class="bx"><svg class="i"><use href="#i-gate"/></svg></div><b>Nginx</b></div>
+          <div class="rn kh" style="left:378px;top:60px"><div class="bx"><svg class="i"><use href="#i-server"/></svg></div><b>demo-web</b></div>
+          <div class="lcard" style="left:142px;top:198px;width:172px"><svg class="i"><use href="#i-log"/></svg><div><b>access / error log</b><small>/var/log/nginx/</small></div></div>
+          <div class="lcard" style="left:338px;top:198px;width:146px"><svg class="i"><use href="#i-book"/></svg><div><b>journald</b><small>程式的輸出</small></div></div>
+          <div class="lcard q" style="left:338px;top:272px;width:146px"><svg class="i"><use href="#i-search"/></svg><div><b>journalctl</b><small>查詢日誌</small></div></div>
+          <div class="mg2"><svg class="i"><use href="#i-gear"/></svg><span>systemd 在旁邊管理 Nginx 和 demo-web 的生命週期，但<b>不在請求的路上</b>。</span></div>
+        </div>
+      </div>
+      <table class="tbl duty2 a" style="--d:.45s">
+        <tr><th>工具</th><th>負責</th><th>回答的問題</th></tr>
+        <tr><td style="color:var(--http)">HTTP Server</td><td>提供內容</td><td>網頁怎麼給使用者？</td></tr>
+        <tr><td style="color:var(--sysd)">systemd</td><td>管理程式的生命週期</td><td>怎麼讓它自動啟動、持續運作？</td></tr>
+        <tr><td style="color:var(--log)">journald<br>journalctl</td><td>收集 / 查詢日誌</td><td>發生過什麼事？</td></tr>
+        <tr><td style="color:var(--ngx)">Nginx</td><td>接收與分配外部請求</td><td>請求要交給哪個後端？</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4.3 正式上線 ===================== -->
+<style>
+.prod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.prod .card{display:flex;gap:14px;align-items:flex-start;padding:18px 18px;background:#fff;border:1.5px solid var(--line);min-height:116px}
+.prod h4{font-size:17px;margin:2px 0 4px}
+.prod p{font-size:14.5px!important}
+.prod .card.key{background:var(--log-bg);border-color:transparent}
+</style>
+<section class="slide" data-layer="end" data-title="離正式上線還差什麼">
+  <span class="tag a"><svg class="i"><use href="#i-shield"/></svg>收尾 · 下一步</span>
+  <h2 class="a" style="--d:.1s">這套架構離正式上線還差什麼？</h2>
+  <p class="lead a" style="--d:.2s">課堂上的架構是為了理解原理；真正對外服務前，還要補上這些。</p>
+  <div class="body" style="top:244px">
+    <div class="prod stg" data-d=".3" data-s=".07">
+      <div class="card key"><span class="ic kl"><svg class="i"><use href="#i-cpu"/></svg></span><div><h4>正式的應用伺服器</h4><p>Python 內建 server 不適合正式環境，實務上會換成 Gunicorn、Node.js 等。</p></div></div>
+      <div class="card"><span class="ic kn"><svg class="i"><use href="#i-lock"/></svg></span><div><h4>HTTPS</h4><p>全站走 HTTPS，並留意憑證效期與加密模式設定。</p></div></div>
+      <div class="card"><span class="ic kr"><svg class="i"><use href="#i-shield"/></svg></span><div><h4>防火牆</h4><p>只開放真正需要的 port，例如 22、80、443。</p></div></div>
+      <div class="card"><span class="ic kg"><svg class="i"><use href="#i-users"/></svg></span><div><h4>帳號權限</h4><p>每個服務用最低權限的帳號執行。</p></div></div>
+      <div class="card"><span class="ic kh"><svg class="i"><use href="#i-id"/></svg></span><div><h4>身分驗證</h4><p>管理介面要有登入與存取控管。</p></div></div>
+      <div class="card"><span class="ic ks"><svg class="i"><use href="#i-download"/></svg></span><div><h4>系統更新</h4><p>定期更新作業系統與套件。</p></div></div>
+      <div class="card"><span class="ic kl"><svg class="i"><use href="#i-archive"/></svg></span><div><h4>備份</h4><p>網站資料與設定檔都要能還原。</p></div></div>
+      <div class="card"><span class="ic kr"><svg class="i"><use href="#i-bell"/></svg></span><div><h4>監控</h4><p>服務掛掉時要有人收到通知。</p></div></div>
+      <div class="card"><span class="ic kg"><svg class="i"><use href="#i-log"/></svg></span><div><h4>日誌保留政策</h4><p>決定 log 要留多久、存多大。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4.5 總結 ===================== -->
+<style>
+.fin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.fin .card{padding:30px 28px 26px;background:var(--kb);border-radius:20px;min-height:290px}
+.fin .ic{background:#fff;margin-bottom:16px}
+.fin .wh{font:700 15px "Space Grotesk","Noto Sans TC",sans-serif;color:var(--k)}
+.fin h3{font-size:38px;margin:6px 0 14px}
+.fin p{font-size:18px!important;color:var(--ink)!important;line-height:1.6!important}
+.closing{margin-top:34px;text-align:center;font-size:20px;font-weight:700}
+.closing span{color:var(--muted);font-weight:500;font-size:16px;display:block;margin-top:6px}
+</style>
+<section class="slide" data-layer="end" data-title="一句話總結三層">
+  <span class="tag a"><svg class="i"><use href="#i-ok"/></svg>收尾 · 總結</span>
+  <h2 class="a" style="--d:.1s">一句話總結三層</h2>
+  <div class="body" style="top:180px">
+    <div class="fin stg" data-d=".3" data-s=".2">
+      <div class="card kh"><span class="ic lg"><svg class="i"><use href="#i-pot"/></svg></span><div class="wh">HTTP Server</div><h3>廚師</h3><p>會做菜，負責把網頁送給客人。</p></div>
+      <div class="card ks"><span class="ic lg"><svg class="i"><use href="#i-gear"/></svg></span><div class="wh">systemd</div><h3>店長</h3><p>讓廚師準時上班、倒了扶起來、說過的話都記下來。</p></div>
+      <div class="card kn"><span class="ic lg"><svg class="i"><use href="#i-gate"/></svg></span><div class="wh">Nginx</div><h3>門口的接待</h3><p>客人只走正門，由它把人帶到對的廚房。</p></div>
+    </div>
+    <p class="closing a" style="--d:1.1s">理解三者的職責，比背指令更重要。<span>指令忘了可以查，觀念懂了才知道要查什麼。</span></p>
+  </div>
+</section>
+</div><!-- /stage -->
+
+<!-- ===================== controls & overview ===================== -->
+<style>
+#bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 4px 20px rgba(13,18,34,.14);transition:opacity .3s;z-index:6;backdrop-filter:blur(8px)}
+body.idle #bar{opacity:0}
+#bar button{width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center;font-size:20px;cursor:pointer}
+#bar button:hover{background:var(--zone)}
+#bar button:disabled{opacity:.28;cursor:default;background:transparent}
+#bar button:focus-visible,#ov button:focus-visible,#ov input:focus-visible{outline:2px solid var(--http);outline-offset:2px}
+#bar #pg{width:auto;padding:0 14px;border-radius:999px;font:600 15px "Space Grotesk",sans-serif}
+#toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:var(--ink);color:#fff;font:600 16px "Space Grotesk","Noto Sans TC",sans-serif;opacity:0;transition:opacity .2s;z-index:8;pointer-events:none}
+#toast.on{opacity:1}
+#ov{position:fixed;inset:0;background:rgba(240,243,250,.96);z-index:7;display:none;overflow:auto;padding:40px max(5vw,16px)}
+#ov.on{display:block}
+#ov .hd{display:flex;flex-wrap:wrap;align-items:center;gap:16px;justify-content:space-between;max-width:1240px;margin:0 auto 24px}
+#ov h3{margin:0;font-size:28px}
+#ov form{display:flex;gap:8px;align-items:center;font-size:16px}
+#ov input{width:90px;height:44px;font:16px "Space Grotesk",sans-serif;padding:0 12px;border:1.5px solid var(--line);border-radius:10px}
+#ov form button,#ov .x{height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:600 15px "Noto Sans TC",sans-serif;cursor:pointer}
+#ov .x{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+#grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+#grid button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;cursor:pointer;font:15px/1.4 "Noto Sans TC",sans-serif;color:var(--ink);display:grid;gap:4px;min-height:96px}
+#grid button:hover{border-color:var(--c)}
+#grid button b{font:700 26px "Space Grotesk",sans-serif;color:var(--c)}
+#grid button span{font-size:12.5px;color:var(--muted)}
+#grid button.cur{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+#keys{max-width:1240px;margin:28px auto 0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--muted)}
+#keys kbd{font:600 13px "Space Grotesk",sans-serif;background:#fff;border:1.5px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 7px;color:var(--ink);margin-right:4px}
+</style>
+<div id="bar" role="toolbar" aria-label="簡報控制">
+  <button id="bPrev" aria-label="上一頁"><svg class="i"><use href="#i-left"/></svg></button>
+  <button id="pg" aria-label="頁面總覽">1</button>
+  <button id="bNext" aria-label="下一頁"><svg class="i"><use href="#i-right"/></svg></button>
+  <button id="bGrid" aria-label="頁面總覽（G）"><svg class="i"><use href="#i-grid"/></svg></button>
+  <button id="bReplay" aria-label="重播動畫（R）"><svg class="i"><use href="#i-replay"/></svg></button>
+  <button id="bFull" aria-label="全螢幕（F）"><svg class="i"><use href="#i-full"/></svg></button>
+</div>
+<div id="toast"></div>
+<div id="ov" role="dialog" aria-label="頁面總覽">
+  <div class="hd">
+    <h3>頁面總覽</h3>
+    <form id="jump"><label for="jn">跳到第</label><input id="jn" type="number" min="1" inputmode="numeric"><span>頁</span><button type="submit">前往</button><button type="button" class="x" id="ovx">關閉</button></form>
+  </div>
+  <div id="grid"></div>
+  <div id="keys">
+    <span><kbd>←</kbd><kbd>→</kbd>換頁</span><span><kbd>Space</kbd>下一頁</span><span><kbd>Home</kbd><kbd>End</kbd>第一頁 / 最後一頁</span>
+    <span><kbd>數字</kbd><kbd>Enter</kbd>直接跳頁</span><span><kbd>G</kbd>頁面總覽</span><span><kbd>R</kbd>重播動畫</span><span><kbd>F</kbd>全螢幕</span><span><kbd>Esc</kbd>關閉總覽</span><span>有圓點的頁面：按 <kbd>→</kbd> 會先播放頁內的下一步</span>
+  </div>
+</div>
+
+<script>
+{
+const stage=document.getElementById('stage');
+const slides=[...stage.querySelectorAll('.slide')];
+const N=slides.length;
+const steps=slides.map(s=>parseInt(s.dataset.steps||'0',10));
+const pad=n=>String(n).padStart(2,'0');
+const bar=document.getElementById('progress');
+const dock=document.getElementById('bar');
+const pg=document.getElementById('pg');
+const bPrev=document.getElementById('bPrev'),bNext=document.getElementById('bNext');
+const ov=document.getElementById('ov');
+const grid=document.getElementById('grid');
+const toast=document.getElementById('toast');
+let cur=-1,step=0,buf='',bufT=0,toastT=0,idleT=0,overDock=false;
+const ICON='<svg class="i c1"><use href="#i-copy"/></svg><svg class="i c2"><use href="#i-check"/></svg>';
+
+/* footer, page numbers, step dots */
+slides.forEach((s,i)=>{
+  if(!s.querySelector('.foot')){const f=document.createElement('div');f.className='foot';f.innerHTML='<span>從 HTTP Server 到網站服務架構</span><span class="pn"></span>';s.appendChild(f)}
+  const p=s.querySelector('.pn');
+  if(p){p.innerHTML=`<b>${pad(i+1)}</b> / ${pad(N)}`;if(steps[i]){p.insertAdjacentHTML('afterbegin','<span class="sd">'+'<i></i>'.repeat(steps[i]+1)+'</span>')}}
+});
+/* staggered children */
+stage.querySelectorAll('.stg').forEach(g=>{const b=parseFloat(g.dataset.d||'.3'),st=parseFloat(g.dataset.s||'.1');[...g.children].forEach((c,i)=>{c.classList.add('a');c.style.setProperty('--d',(b+i*st).toFixed(2)+'s')})});
+/* code blocks: header + copy buttons */
+const btn=t=>{const b=document.createElement('button');b.className='cp1';b.setAttribute('aria-label','複製這行指令');b.dataset.c=t;b.innerHTML=ICON;return b};
+stage.querySelectorAll('.code').forEach(c=>{
+  const pre=c.querySelector('pre');
+  const kind=c.classList.contains('cmd')?'cmd':c.classList.contains('term')?'term':c.classList.contains('out')?'out':'cfg';
+  if(!c.querySelector(':scope>header')){
+    const h=document.createElement('header');const t=document.createElement('span');t.textContent=c.dataset.t||(kind==='cmd'?'bash':'');h.appendChild(t);
+    if(kind==='cfg')h.insertAdjacentHTML('beforeend','<button class="cp" aria-label="複製整段設定">'+ICON+'<span class="t">已複製</span></button>');
+    c.prepend(h);
+  }
+  if(kind==='cmd'&&pre){
+    pre.innerHTML=pre.innerHTML.split('\n').map(l=>{const d=document.createElement('div');d.innerHTML=l;const t=d.textContent.trim();
+      if(!t||t.startsWith('#'))return l;
+      return '<span class="cl">'+l+'</span>'}).join('\n');
+    pre.querySelectorAll('.cl').forEach(l=>l.appendChild(btn(l.textContent.trim())));
+  }
+  if(kind==='term'&&pre){
+    [...pre.children].forEach(l=>{const t=l.textContent;if(t.startsWith('$ '))l.appendChild(btn(t.slice(2).trim()))});
+  }
+});
+stage.querySelectorAll('code.run').forEach(c=>{const b=btn(c.textContent.trim());b.classList.add('inl');c.after(b)});
+try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)stage.querySelectorAll('svg').forEach(v=>v.pauseAnimations&&v.pauseAnimations())}catch(e){}
+
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720)*0.96;stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+function play(s){s.classList.remove('play');void s.offsetWidth;s.classList.add('play')}
+function say(t,ms){toast.textContent=t;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('on'),ms||1200)}
+function ui(){
+  bPrev.disabled=(cur===0&&step===0);
+  bNext.disabled=(cur===N-1&&step>=steps[cur]);
+  const d=slides[cur].querySelectorAll('.sd i');d.forEach((x,k)=>x.classList.toggle('on',k===step));
+}
+function setStep(k){
+  const s=slides[cur];step=Math.max(0,Math.min(steps[cur],k));s.dataset.step=step;
+  for(let j=1;j<=steps[cur];j++)s.classList.toggle('on'+j,step>=j);
+  ui();
+}
+function go(i,toEnd){
+  i=Math.max(0,Math.min(N-1,i));
+  if(i===cur){play(slides[i]);return}
+  slides.forEach((s,k)=>{s.classList.toggle('back',k<i);if(k!==i){s.classList.remove('active','play')}});
+  const s=slides[i];s.classList.remove('back');s.classList.add('active');play(s);
+  cur=i;setStep(toEnd?steps[i]:0);
+  const c=getComputedStyle(s).getPropertyValue('--c');
+  bar.style.width=((i+1)/N*100)+'%';bar.style.background=c;
+  pg.textContent=`${i+1} / ${N}`;
+  try{history.replaceState(null,'','#p'+(i+1))}catch(e){}
+}
+function next(){if(step<steps[cur])setStep(step+1);else if(cur<N-1)go(cur+1)}
+function prev(){if(step>0)setStep(step-1);else if(cur>0)go(cur-1,true)}
+function buildGrid(){
+  grid.innerHTML=slides.map((s,i)=>{const l=s.dataset.layer;const sec={intro:'課程開始',http:'第一層 · HTTP Server',sysd:'第二層 · systemd',ngx:'第三層 · Nginx',end:'收尾'}[l]||'';
+    return `<button data-i="${i}" data-layer="${l}" class="${i===cur?'cur':''}"><b>${pad(i+1)}</b>${s.dataset.title}<span>${sec}</span></button>`}).join('');
+}
+function openOv(){buildGrid();ov.classList.add('on');const b=grid.querySelector('.cur');if(b)b.focus()}
+function closeOv(){ov.classList.remove('on');wake()}
+grid.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;go(+b.dataset.i);closeOv()});
+document.getElementById('jump').addEventListener('submit',e=>{e.preventDefault();const v=parseInt(document.getElementById('jn').value,10);if(v>=1&&v<=N){go(v-1);closeOv()}else say(`請輸入 1 到 ${N}`)});
+document.getElementById('ovx').addEventListener('click',closeOv);
+async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('此環境不支援全螢幕')}}
+bPrev.addEventListener('click',prev);
+bNext.addEventListener('click',next);
+pg.addEventListener('click',openOv);
+document.getElementById('bGrid').addEventListener('click',openOv);
+document.getElementById('bReplay').addEventListener('click',()=>play(slides[cur]));
+document.getElementById('bFull').addEventListener('click',full);
+stage.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t&&t.closest('.slide')===slides[cur])setStep(+t.dataset.go)});
+
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input'))return;
+  if(ov.classList.contains('on')){if(e.key==='Escape'||e.key==='g'||e.key==='G'){e.preventDefault();closeOv()}return}
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key;
+  if(/^[0-9]$/.test(k)){buf=(buf+k).slice(-3);say(`跳到第 ${buf} 頁　按 Enter`,1800);clearTimeout(bufT);bufT=setTimeout(()=>buf='',1800);return}
+  if(k==='Enter'&&buf){e.preventDefault();const v=parseInt(buf,10);buf='';if(v>=1&&v<=N){go(v-1);toast.classList.remove('on')}else say(`沒有第 ${v} 頁`);return}
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(k)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(k)){e.preventDefault();prev()}
+  else if(k==='Home'){e.preventDefault();go(0)}
+  else if(k==='End'){e.preventDefault();go(N-1,true)}
+  else if(k==='g'||k==='G'||k==='Escape'){e.preventDefault();openOv()}
+  else if(k==='r'||k==='R'){play(slides[cur])}
+  else if(k==='f'||k==='F'){full()}
+});
+
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok}
+}
+stage.addEventListener('click',async e=>{
+  const one=e.target.closest('.cp1'),all=e.target.closest('.cp');
+  if(!one&&!all)return;
+  const b=one||all;
+  const vis=el=>[...el.childNodes].map(n=>n.nodeType===3?n.textContent:(n.nodeType===1&&!n.classList.contains('cp1')&&getComputedStyle(n).display!=='none'?vis(n):'')).join('');
+  const ln=one&&one.closest('.cl');
+  const t=one?(ln?vis(ln).trim():one.dataset.c):all.closest('.code').querySelector('pre').textContent.replace(/\n+$/,'');
+  const ok=await copyText(t);
+  if(ok){b.classList.add('ok');setTimeout(()=>b.classList.remove('ok'),1500)}else say('無法自動複製，請手動選取程式碼');
+});
+
+let tx=0,ty=0;
+stage.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+stage.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))(dx<0?next:prev)()},{passive:true});
+
+/* dock: stays while hovered, hides 3s after the mouse leaves or stops */
+function wake(){document.body.classList.remove('idle');clearTimeout(idleT);if(overDock)return;idleT=setTimeout(()=>{if(!ov.classList.contains('on')&&!overDock)document.body.classList.add('idle')},3000)}
+dock.addEventListener('mouseenter',()=>{overDock=true;document.body.classList.remove('idle');clearTimeout(idleT)});
+dock.addEventListener('mouseleave',()=>{overDock=false;wake()});
+addEventListener('mousemove',wake);addEventListener('keydown',wake);
+addEventListener('resize',fit);
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#p(\d+)$/);if(m&&+m[1]-1!==cur)go(+m[1]-1)});
+fit();
+const m=location.hash.match(/^#p(\d+)$/);
+go(m?+m[1]-1:0);
+wake();
+}
+</script>
+</body>
+</html>
