@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f4f7f5"><meta name="description" content="我的簡報室：集中收藏圖像動畫簡報、互動展示與摘要講稿。從一個入口，找到每個想講清楚的主題。">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f7f5"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/icon-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="簡報室"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="我的簡報室：集中收藏圖像動畫簡報、互動展示與摘要講稿。從一個入口，找到每個想講清楚的主題。">
 <title>我的簡報室｜xthybot</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='23' height='20' rx='4' fill='%23b8d5c5'/%3E%3Crect x='7' y='3' width='23' height='20' rx='4' fill='%23187e64'/%3E%3Cpath d='m16 8 7 5-7 5Z' fill='white'/%3E%3C/svg%3E">
 <script>function routeLegacySlide(){if(/^#slide-\d+$/.test(location.hash))location.replace('./presentations/service-harbor/'+location.hash)}routeLegacySlide();window.addEventListener('hashchange',routeLegacySlide);</script>
@@ -32,6 +32,28 @@
 .card-links a{color:#5f8a72}.card-links a:hover{color:var(--green);text-decoration:underline}
 .site-footer{padding-top:18px;padding-bottom:22px}
 @media(max-width:700px){.library,.library[data-count]{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.library .card-body,.library[data-count="1"] .card-body{padding:10px 11px 12px}.library .card-title,.library[data-count="1"] .card-title{font-size:15px}.card-subtitle{display:none}.site-nav .nav-button[data-open-brief]{display:none}}
+</style>
+<style id="adaptive-layout">
+/* 螢幕適配：手機、平板、橫向、瀏海／圓角安全區、觸控與 PWA 獨立視窗 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;overflow-x:hidden}
+.site-header{padding-left:max(var(--gutter),env(safe-area-inset-left));padding-right:max(var(--gutter),env(safe-area-inset-right));padding-top:env(safe-area-inset-top);box-sizing:content-box}
+.page,.site-footer{padding-left:max(var(--gutter),env(safe-area-inset-left));padding-right:max(var(--gutter),env(safe-area-inset-right))}
+.site-footer{padding-bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px))}
+.toast{bottom:max(28px,calc(env(safe-area-inset-bottom) + 16px))}
+.dialog{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+/* 分類列：窄螢幕改為可橫向滑動，不擠成多行 */
+@media(max-width:1024px){.toolbar{flex-wrap:wrap}.categories{flex:1 1 100%;order:3;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 calc(-1 * var(--gutter));padding:2px var(--gutter)}.categories::-webkit-scrollbar{display:none}.category{flex:none}.search{flex:1 1 240px;width:auto}}
+/* 平板直向／橫向 */
+@media(min-width:701px) and (max-width:1024px){:root{--gutter:28px}.library,.library[data-count]{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}.site-header{height:72px}}
+/* 手機橫向、矮螢幕：縮小頁首，多放幾欄 */
+@media(orientation:landscape) and (max-height:520px){:root{--gutter:max(18px,3vw)}.site-header{height:56px}.brand small{display:none}.page{padding-top:14px}.toolbar{padding-bottom:10px}.results-bar{padding:8px 1px}.library,.library[data-count]{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.card-subtitle{display:none}}
+/* 很窄的手機（小於 360px）改單欄 */
+@media(max-width:359px){.library,.library[data-count]{grid-template-columns:1fr}.card-subtitle{display:block}}
+/* 觸控裝置：放大點擊範圍，不使用懸停位移 */
+@media(hover:none),(pointer:coarse){.presentation-card:hover{transform:none;box-shadow:0 4px 15px #284d3605}.favorite{width:38px;height:38px}.card-links a{padding:6px 0}.nav-button{min-height:40px}.category{min-height:36px}.cover-link img,.cover-link:hover img{transform:none}}
+/* 以 PWA 獨立視窗開啟時 */
+@media(display-mode:standalone){.repo-link{display:none}.site-header{border-bottom-color:transparent;box-shadow:0 1px 0 var(--line)}}
 </style>
 </head>
 <body>
@@ -69,4 +91,5 @@
  loadFavorites();loadCatalog();
 })();
 </script>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body></html>

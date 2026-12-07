@@ -12,7 +12,8 @@ LEGACY = {'/notes': '/presentations/service-harbor/notes.html',
           '/index.html': '/'}
 TYPES = {'.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
          '.svg': 'image/svg+xml; charset=utf-8', '.md': 'text/plain; charset=utf-8',
-         '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8'}
+         '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+         '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -40,7 +41,7 @@ class Handler(BaseHTTPRequestHandler):
         target = (ROOT / path.lstrip('/')).resolve()
         if not target.is_relative_to(ROOT):
             return self.send_content(404)
-        allowed = path == '/' or path == '/presentations.json' or path.startswith(('/presentations/', '/assets/'))
+        allowed = path in ('/', '/presentations.json', '/manifest.webmanifest', '/sw.js') or path.startswith(('/presentations/', '/assets/'))
         if not allowed:
             return self.send_content(404, '找不到這個頁面。'.encode())
         if target.is_dir():

@@ -23,6 +23,14 @@
 
 Service Harbor 的主機、服務與日誌使用虛構資料；介面不會連接正式系統。
 
+## 手機、平板與安裝成 App
+
+首頁會依螢幕寬度與方向自動排版：桌機多欄、平板 3–4 欄、手機 2 欄，手機橫放時縮小頁首並多放幾欄；也會避開瀏海與圓角的安全區域。
+
+公開網站（HTTPS）支援 PWA：手機瀏覽器選「加入主畫面」、桌面 Chrome／Edge 點網址列的安裝圖示，就能像 App 一樣開啟。`sw.js` 讓頁面與 `presentations.json` 先抓網路（新上傳的簡報立刻看得到），離線時改用快取；開過的簡報會存在裝置上，離線也能再開。區網的 `http://` 網址不支援 Service Worker，這部分只在 HTTPS 生效。
+
+修改快取策略時把 `sw.js` 的 `VERSION` 加一。App 圖示由 `python3 scripts/make_icons.py` 產生在 `assets/icons/`。
+
 ## 本機啟動
 
 需要 Python 3.9 以上，不需額外安裝套件：
