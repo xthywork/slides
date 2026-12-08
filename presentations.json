@@ -164,6 +164,66 @@
       "cover": "assets/audit-process-guide.svg",
       "notes": "presentations/audit-process-guide/notes.html",
       "added": "2026-12-05T02:53:59Z"
+    },
+    {
+      "id": "deck-d03260",
+      "title": "REX 稽核系統：泳道循序圖",
+      "subtitle": "",
+      "description": "六條泳道：主管、工作人員、前端、後端 API、服務層、SQLite。橫向區塊依序為：",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-08",
+      "status": "已完成",
+      "path": "presentations/deck-d03260/",
+      "cover": "assets/deck-d03260.svg",
+      "auto": true,
+      "source": "循序圖-泳道.html",
+      "added": "2026-12-08T15:15:51Z"
+    },
+    {
+      "id": "deck-ff21a8",
+      "title": "Z-REX 稽核系統｜稽核業務流程圖",
+      "subtitle": "",
+      "description": "本流程不含整案退回與重新開啟項目（F）。G（AI 評估）僅為輔助參考，結果不決定正式核准或缺失判定，故未列入流程主線。狀態欄位、快照、封存與補正要求均由資料庫 trigger 自動產生。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-08",
+      "status": "已完成",
+      "path": "presentations/deck-ff21a8/",
+      "cover": "assets/deck-ff21a8.svg",
+      "auto": true,
+      "source": "流程圖.html",
+      "added": "2026-12-08T15:15:51Z"
+    },
+    {
+      "id": "deck-5b69c4",
+      "title": "Z-REX 系統架構圖",
+      "subtitle": "",
+      "description": "依 xthywork/REX_Audit-System main 分支程式碼繪製（2026-12-05）",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-08",
+      "status": "已完成",
+      "path": "presentations/deck-5b69c4/",
+      "cover": "assets/deck-5b69c4.svg",
+      "auto": true,
+      "source": "系統架構圖.html",
+      "added": "2026-12-08T15:15:51Z"
+    },
+    {
+      "id": "deck-eba69b",
+      "title": "Z-REX 部署圖",
+      "subtitle": "",
+      "description": "規劃正式環境：單一機關、Proxmox VE、僅區網與 VPN 存取、地端 AI（2026-12-05）",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-08",
+      "status": "已完成",
+      "path": "presentations/deck-eba69b/",
+      "cover": "assets/deck-eba69b.svg",
+      "auto": true,
+      "source": "部署圖.html",
+      "added": "2026-12-08T15:15:51Z"
     }
   ]
 }

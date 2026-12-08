@@ -14,4 +14,17 @@ th{background:#f9fafb}code{background:#f3f4f6;padding:1px 5px;border-radius:4px;
 <div class="card"><h2>作業步驟對照（audit_service.py）</h2>
 <table><thead><tr><th>序</th><th>作業</th><th>執行者</th><th>服務方法</th><th>狀態變化／規則</th></tr></thead><tbody><tr><td><b>A</b></td><td>建立案件、加入項目</td><td>主管</td><td><code>create_case</code></td><td>項目狀態自動建立：未分配</td></tr><tr><td><b>A・H</b></td><td>指派／改派項目並設定期限</td><td>主管</td><td><code>assign_item / assign_items</code></td><td>未分配 → 進行中；記錄指派事件</td></tr><tr><td><b>B</b></td><td>填寫並儲存草稿</td><td>承辦人</td><td><code>save_draft</code></td><td>僅進行中／退回補正可編輯</td></tr><tr><td><b>C</b></td><td>逐項送審</td><td>承辦人</td><td><code>submit_item</code></td><td>→ 待審核；草稿鎖定、附件快照封存</td></tr><tr><td><b>D</b></td><td>逐項審核（核准／退回）</td><td>指派者</td><td><code>review_item</code></td><td>核准 → 已完成；退回 → 退回補正並建立補正要求</td></tr><tr><td><b>D</b></td><td>回報補正進度</td><td>承辦人</td><td><code>add_correction_update</code></td><td>進度不等於核准</td></tr><tr><td><b>E</b></td><td>整案核准、結案</td><td>案件建立人</td><td><code>submit_case</code>、<code>review_case</code></td><td>全部項目已核准後整案送審並核准；案件 → 已完成</td></tr></tbody></table>
 <p style="font-size:13px;color:#6b7280">本流程不含整案退回與重新開啟項目（F）。G（AI 評估）僅為輔助參考，結果不決定正式核准或缺失判定，故未列入流程主線。狀態欄位、快照、封存與補正要求均由資料庫 trigger 自動產生。</p></div>
-</main></body></html>
+</main><!-- 簡報室返回入口：平時隱藏，滑鼠移到左上角才顯示 -->
+<style>
+#hub-corner{position:fixed;left:0;top:0;width:56px;height:56px;z-index:2147483000}
+#hub-corner:hover,#hub-corner:focus-within{width:180px;height:88px}
+#hub-corner a{position:absolute;left:14px;top:14px;display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:999px;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  border:1px solid rgba(31,36,48,.1);box-shadow:0 10px 30px rgba(31,36,48,.16);color:#1F2430;font:800 14px/1 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;text-decoration:none;white-space:nowrap;
+  opacity:0;transform:translate(-24px,-24px) scale(.9);pointer-events:none;transition:opacity .25s,transform .25s}
+#hub-corner:hover a,#hub-corner a:focus-visible{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+#hub-corner a:hover{background:#1F2430;color:#fff}
+#hub-corner a:focus-visible{outline:3px solid #E0A100;outline-offset:2px}
+</style>
+<div id="hub-corner"><a href="../../" title="回到我的簡報室" onkeydown="event.stopPropagation()">‹ 簡報室</a></div>
+</body></html>
