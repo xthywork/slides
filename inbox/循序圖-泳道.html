@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REX 稽核系統：泳道循序圖</title>
+<style>
+  body { margin: 0; background: #f1f5f9; font-family: 'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif; color: #1f2937; }
+  header { padding: 20px 28px 8px; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  p { margin: 4px 0; color: #475569; font-size: 14px; }
+  .wrap { overflow: auto; padding: 12px 28px 32px; }
+  .wrap svg { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); border-radius: 8px; max-width: none; }
+  ol { margin: 6px 0 0; padding-left: 22px; font-size: 14px; color: #334155; }
+</style>
+</head>
+<body>
+<header>
+  <h1>REX 職業安全稽核系統：稽核案件泳道循序圖</h1>
+  <p>六條泳道：主管、工作人員、前端、後端 API、服務層、SQLite。橫向區塊依序為：</p>
+  <ol>
+    <li>登入與身分驗證</li><li>建立案件與指派工作人員</li><li>工作人員填寫與逐項送審</li>
+    <li>主管逐項審核（核准／退回）</li><li>缺失追蹤與補正</li><li>核准結案（全部項目核准後由案件建立人一次結案）</li>
+  </ol>
+</header>
+<div class="wrap">
+<svg xmlns="http://www.w3.org/2000/svg" width="1820" height="2894" viewBox="0 0 1820 2894" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#6b7280" stroke-width="1.5"/></marker>
+<marker id="arrow-0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+<marker id="arrow-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker>
+<marker id="arrow-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+<marker id="arrow-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+<marker id="arrow-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+<marker id="arrow-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+</defs>
+<rect width="1820" height="2894" fill="#ffffff"/>
+<text x="910" y="40" font-size="24" text-anchor="middle" font-weight="700" fill="#111827" >REX 職業安全稽核系統：稽核案件泳道循序圖</text>
+<text x="910" y="68" font-size="13" text-anchor="middle" font-weight="normal" fill="#6b7280" >依 System/UI-demo（api.py、audit_service.py）與 System/Database/sqlite_script.txt 整理</text>
+<rect x="40" y="96" width="290" height="2758" fill="#f5f3ff" stroke="#e5e7eb"/>
+<rect x="330" y="96" width="290" height="2758" fill="#ecfeff" stroke="#e5e7eb"/>
+<rect x="620" y="96" width="290" height="2758" fill="#eff6ff" stroke="#e5e7eb"/>
+<rect x="910" y="96" width="290" height="2758" fill="#fffbeb" stroke="#e5e7eb"/>
+<rect x="1200" y="96" width="290" height="2758" fill="#ecfdf5" stroke="#e5e7eb"/>
+<rect x="1490" y="96" width="290" height="2758" fill="#fef2f2" stroke="#e5e7eb"/>
+<rect x="40" y="176" width="1740" height="374" fill="none" stroke="#94a3b8" stroke-width="1.2" rx="4"/>
+<rect x="40" y="176" width="1740" height="28" fill="#1e293b" opacity="0.9" rx="4"/>
+<text x="54" y="195" font-size="14.5" text-anchor="start" font-weight="700" fill="#ffffff" >① 登入與身分驗證</text>
+<rect x="40" y="550" width="1740" height="544" fill="none" stroke="#94a3b8" stroke-width="1.2" rx="4"/>
+<rect x="40" y="550" width="1740" height="28" fill="#1e293b" opacity="0.9" rx="4"/>
+<text x="54" y="569" font-size="14.5" text-anchor="start" font-weight="700" fill="#ffffff" >② 建立案件與指派工作人員</text>
+<rect x="40" y="1094" width="1740" height="510" fill="none" stroke="#94a3b8" stroke-width="1.2" rx="4"/>
+<rect x="40" y="1094" width="1740" height="28" fill="#1e293b" opacity="0.9" rx="4"/>
+<text x="54" y="1113" font-size="14.5" text-anchor="start" font-weight="700" fill="#ffffff" >③ 工作人員填寫與逐項送審</text>
+<rect x="40" y="1604" width="1740" height="434" fill="none" stroke="#94a3b8" stroke-width="1.2" rx="4"/>
+<rect x="40" y="1604" width="1740" height="28" fill="#1e293b" opacity="0.9" rx="4"/>
+<text x="54" y="1623" font-size="14.5" text-anchor="start" font-weight="700" fill="#ffffff" >④ 主管逐項審核</text>
+<rect x="40" y="2038" width="1740" height="412" fill="none" stroke="#94a3b8" stroke-width="1.2" rx="4"/>
+<rect x="40" y="2038" width="1740" height="28" fill="#1e293b" opacity="0.9" rx="4"/>
+<text x="54" y="2057" font-size="14.5" text-anchor="start" font-weight="700" fill="#ffffff" >⑤ 缺失追蹤與補正</text>
+<rect x="40" y="2450" width="1740" height="382" fill="none" stroke="#94a3b8" stroke-width="1.2" rx="4"/>
+<rect x="40" y="2450" width="1740" height="28" fill="#1e293b" opacity="0.9" rx="4"/>
+<text x="54" y="2469" font-size="14.5" text-anchor="start" font-weight="700" fill="#ffffff" >⑥ 核准結案</text>
+<line x1="185" y1="160" x2="185" y2="2854" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>
+<line x1="475" y1="160" x2="475" y2="2854" stroke="#0891b2" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>
+<line x1="765" y1="160" x2="765" y2="2854" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>
+<line x1="1055" y1="160" x2="1055" y2="2854" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>
+<line x1="1345" y1="160" x2="1345" y2="2854" stroke="#059669" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>
+<line x1="1635" y1="160" x2="1635" y2="2854" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>
+<rect x="52" y="104" width="266" height="50" rx="8" fill="#7c3aed"/>
+<text x="185" y="127" font-size="16" text-anchor="middle" font-weight="700" fill="#ffffff" >主管</text>
+<text x="185" y="145" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#ffffff" opacity="0.92">人員</text>
+<rect x="342" y="104" width="266" height="50" rx="8" fill="#0891b2"/>
+<text x="475" y="127" font-size="16" text-anchor="middle" font-weight="700" fill="#ffffff" >工作人員</text>
+<text x="475" y="145" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#ffffff" opacity="0.92">人員</text>
+<rect x="632" y="104" width="266" height="50" rx="8" fill="#2563eb"/>
+<text x="765" y="127" font-size="16" text-anchor="middle" font-weight="700" fill="#ffffff" >前端</text>
+<text x="765" y="145" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#ffffff" opacity="0.92">瀏覽器頁面 /manager、/auditor</text>
+<rect x="922" y="104" width="266" height="50" rx="8" fill="#d97706"/>
+<text x="1055" y="127" font-size="16" text-anchor="middle" font-weight="700" fill="#ffffff" >後端 API</text>
+<text x="1055" y="145" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#ffffff" opacity="0.92">server.py／api.py</text>
+<rect x="1212" y="104" width="266" height="50" rx="8" fill="#059669"/>
+<text x="1345" y="127" font-size="16" text-anchor="middle" font-weight="700" fill="#ffffff" >服務層</text>
+<text x="1345" y="145" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#ffffff" opacity="0.92">audit_service.py／auth.py</text>
+<rect x="1502" y="104" width="266" height="50" rx="8" fill="#dc2626"/>
+<text x="1635" y="127" font-size="16" text-anchor="middle" font-weight="700" fill="#ffffff" >SQLite</text>
+<text x="1635" y="145" font-size="11.5" text-anchor="middle" font-weight="normal" fill="#ffffff" opacity="0.92">資料表與 trigger</text>
+<line x1="191" y1="230" x2="759" y2="230" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="475" y="224" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">輸入帳號、密碼並登入</text>
+<line x1="771" y1="264" x2="1049" y2="264" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="258" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">POST /api/session</text>
+<rect x="1050" y="282" width="10" height="26" fill="#d97706" opacity="0.85" rx="2"/>
+<path d="M1060,287 h22 v14 h-20" fill="none" stroke="#d97706" stroke-width="1.5" marker-end="url(#arrow-3)"/>
+<text x="1087" y="299" font-size="12" text-anchor="start" font-weight="600" fill="#d97706" paint-order="stroke" stroke="#ffffff" stroke-width="4">檢查 Origin、登入失敗次數限制</text>
+<line x1="1061" y1="332" x2="1339" y2="332" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="326" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">auth.authenticate(account, password)</text>
+<line x1="1351" y1="366" x2="1629" y2="366" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="360" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">SELECT 使用者與角色</text>
+<line x1="1629" y1="400" x2="1351" y2="400" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="1490" y="394" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">帳號資料、scrypt 雜湊</text>
+<rect x="1340" y="418" width="10" height="26" fill="#059669" opacity="0.85" rx="2"/>
+<path d="M1350,423 h22 v14 h-20" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-4)"/>
+<text x="1377" y="435" font-size="12" text-anchor="start" font-weight="600" fill="#059669" paint-order="stroke" stroke="#ffffff" stroke-width="4">比對密碼、建立工作階段（記憶體）</text>
+<line x1="1339" y1="468" x2="1061" y2="468" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="1200" y="462" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">ok + 使用者、角色</text>
+<line x1="1049" y1="502" x2="771" y2="502" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="496" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">200 home、Set-Cookie</text>
+<line x1="759" y1="536" x2="191" y2="536" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="475" y="530" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">導向主管端首頁</text>
+<line x1="191" y1="604" x2="759" y2="604" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="475" y="598" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">工作總覽：新增稽核案件（編號、名稱、年月）</text>
+<line x1="771" y1="638" x2="1049" y2="638" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="632" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">POST /api/cases（include_all_items）</text>
+<line x1="1061" y1="672" x2="1339" y2="672" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="666" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">create_case()</text>
+<rect x="1340" y="690" width="10" height="26" fill="#059669" opacity="0.85" rx="2"/>
+<path d="M1350,695 h22 v14 h-20" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-4)"/>
+<text x="1377" y="707" font-size="12" text-anchor="start" font-weight="600" fill="#059669" paint-order="stroke" stroke="#ffffff" stroke-width="4">驗證主管身分、日期與稽核年月</text>
+<line x1="1351" y1="740" x2="1629" y2="740" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="734" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">INSERT audit_tasks、audit_task_events</text>
+<line x1="1351" y1="774" x2="1629" y2="774" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="768" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">INSERT audit_task_items（啟用項目最新版本）</text>
+<rect x="1630" y="792" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,797 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="809" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">trg_initialize_task_item：狀態「未分配」、建立空白草稿</text>
+<line x1="1339" y1="842" x2="1061" y2="842" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="1200" y="836" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">task_id、item_count</text>
+<line x1="1049" y1="876" x2="771" y2="876" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="870" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">201 Created</text>
+<line x1="191" y1="910" x2="759" y2="910" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="475" y="904" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">項目分配：選擇工作人員與項目期限</text>
+<line x1="771" y1="944" x2="1049" y2="944" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="938" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">PUT /api/task-items/assignments</text>
+<line x1="1061" y1="978" x2="1339" y2="978" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="972" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">assign_items()</text>
+<line x1="1351" y1="1012" x2="1629" y2="1012" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="1006" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">UPDATE audit_task_items（assigned_to、due_date）</text>
+<rect x="1630" y="1030" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,1035 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="1047" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">trg_task_item_after_reassign：狀態轉「進行中」</text>
+<line x1="1049" y1="1080" x2="771" y2="1080" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="1074" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">200 指派結果</text>
+<line x1="481" y1="1148" x2="759" y2="1148" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="620" y="1142" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">檢查項目：填寫人工結論、判斷理由、佐證檔名</text>
+<line x1="771" y1="1182" x2="1049" y2="1182" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="1176" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">PUT /api/task-items/{id}/draft</text>
+<line x1="1061" y1="1216" x2="1339" y2="1216" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="1210" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">save_draft()</text>
+<rect x="1340" y="1234" width="10" height="26" fill="#059669" opacity="0.85" rx="2"/>
+<path d="M1350,1239 h22 v14 h-20" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-4)"/>
+<text x="1377" y="1251" font-size="12" text-anchor="start" font-weight="600" fill="#059669" paint-order="stroke" stroke="#ffffff" stroke-width="4">僅限被指派者、草稿 ≦ 256 KB</text>
+<line x1="1351" y1="1284" x2="1629" y2="1284" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="1278" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">UPDATE audit_item_drafts</text>
+<line x1="1049" y1="1318" x2="771" y2="1318" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="1312" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">200 saved_at</text>
+<line x1="481" y1="1352" x2="759" y2="1352" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="620" y="1346" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">送審此項目</text>
+<line x1="771" y1="1386" x2="1049" y2="1386" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="1380" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">POST /api/task-items/{id}/submit</text>
+<line x1="1061" y1="1420" x2="1339" y2="1420" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="1414" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">submit_item()</text>
+<rect x="1340" y="1438" width="10" height="26" fill="#059669" opacity="0.85" rx="2"/>
+<path d="M1350,1443 h22 v14 h-20" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-4)"/>
+<text x="1377" y="1455" font-size="12" text-anchor="start" font-weight="600" fill="#059669" paint-order="stroke" stroke="#ffffff" stroke-width="4">依項目版本 form_schema 檢查必填欄位</text>
+<line x1="1351" y1="1488" x2="1629" y2="1488" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="1482" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">INSERT audit_item_record（新版本 version_no）</text>
+<rect x="1630" y="1506" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,1511 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="1523" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">trg_item_record_after_insert：狀態轉「待審核」、附件快照</text>
+<line x1="1339" y1="1556" x2="1061" y2="1556" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="1200" y="1550" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">record_id、version_no</text>
+<line x1="1049" y1="1590" x2="771" y2="1590" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="1584" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">201 Created</text>
+<line x1="191" y1="1658" x2="759" y2="1658" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="475" y="1652" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">逐項審核：核准，或退回並填原因與補正期限</text>
+<line x1="771" y1="1692" x2="1049" y2="1692" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="1686" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">POST /api/task-items/{id}/reviews</text>
+<line x1="1061" y1="1726" x2="1339" y2="1726" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="1720" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">review_item()</text>
+<rect x="1340" y="1744" width="10" height="26" fill="#059669" opacity="0.85" rx="2"/>
+<path d="M1350,1749 h22 v14 h-20" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-4)"/>
+<text x="1377" y="1761" font-size="12" text-anchor="start" font-weight="600" fill="#059669" paint-order="stroke" stroke="#ffffff" stroke-width="4">僅限指派者；只能審核最新送審版本</text>
+<line x1="1351" y1="1794" x2="1629" y2="1794" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="1788" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">INSERT audit_item_reviews</text>
+<line x1="50" y1="1824" x2="1770" y2="1824" stroke="#9ca3af" stroke-dasharray="3 3"/>
+<rect x="50" y="1813" width="62" height="22" rx="4" fill="#fee2e2" stroke="#dc2626"/>
+<text x="81" y="1829" font-size="12.5" text-anchor="middle" font-weight="700" fill="#dc2626" >[退回]</text>
+<rect x="1630" y="1842" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,1847 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="1859" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">trg_item_review_after_insert：狀態轉「異常待改善」</text>
+<rect x="1630" y="1876" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,1881 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="1893" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">trg_item_review_make_correction：建立補正要求</text>
+<line x1="1049" y1="1926" x2="771" y2="1926" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="1920" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">201 correction_id</text>
+<line x1="50" y1="1956" x2="1770" y2="1956" stroke="#9ca3af" stroke-dasharray="3 3"/>
+<rect x="50" y="1945" width="62" height="22" rx="4" fill="#dcfce7" stroke="#16a34a"/>
+<text x="81" y="1961" font-size="12.5" text-anchor="middle" font-weight="700" fill="#16a34a" >[核准]</text>
+<rect x="1630" y="1974" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,1979 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="1991" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">狀態轉「已完成」；trg_item_review_close_corrections 結案補正</text>
+<line x1="1049" y1="2024" x2="771" y2="2024" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="2018" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">201 decision = approved</text>
+<line x1="481" y1="2092" x2="759" y2="2092" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="620" y="2086" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">缺失追蹤：查看退回原因與補正期限</text>
+<line x1="771" y1="2126" x2="1049" y2="2126" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="2120" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">GET /api/corrections?view=auditor</text>
+<line x1="1061" y1="2160" x2="1339" y2="2160" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="2154" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">list_corrections()</text>
+<line x1="1351" y1="2194" x2="1629" y2="2194" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="2188" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">SELECT audit_correction_requests</text>
+<line x1="1049" y1="2228" x2="771" y2="2228" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="2222" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">200 補正清單</text>
+<line x1="481" y1="2262" x2="759" y2="2262" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="620" y="2256" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">回報補正進度（百分比、說明）</text>
+<line x1="771" y1="2296" x2="1049" y2="2296" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="2290" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">POST /api/corrections/{id}/updates</text>
+<line x1="1061" y1="2330" x2="1339" y2="2330" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="2324" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">add_correction_update()（僅該項目工作人員）</text>
+<line x1="1351" y1="2364" x2="1629" y2="2364" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="2358" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">INSERT audit_correction_updates</text>
+<line x1="1049" y1="2398" x2="771" y2="2398" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="2392" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">201 update_id</text>
+<rect x="415" y="2416" width="1280" height="28" rx="6" fill="#fefce8" stroke="#ca8a04" stroke-width="1.2"/>
+<text x="1055" y="2435" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#713f12" >說明：修改草稿後重新送審，回到 ③：產生新的送審版本，主管審核最新版本；進度回報不等於核准</text>
+<line x1="191" y1="2504" x2="759" y2="2504" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="475" y="2498" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">全部項目已核准：案件區塊按「核准結案」</text>
+<line x1="771" y1="2538" x2="1049" y2="2538" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="910" y="2532" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">POST /api/cases/{id}/close（note 可省略）</text>
+<line x1="1061" y1="2572" x2="1339" y2="2572" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1200" y="2566" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">close_case()</text>
+<rect x="1340" y="2590" width="10" height="26" fill="#059669" opacity="0.85" rx="2"/>
+<path d="M1350,2595 h22 v14 h-20" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-4)"/>
+<text x="1377" y="2607" font-size="12" text-anchor="start" font-weight="600" fill="#059669" paint-order="stroke" stroke="#ffffff" stroke-width="4">僅限案件建立人；案件須為進行中、全部項目已完成</text>
+<line x1="1351" y1="2640" x2="1629" y2="2640" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="1490" y="2634" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#111827" paint-order="stroke" stroke="#ffffff" stroke-width="4">INSERT audit_task_record（結案紀錄，一案一筆）</text>
+<rect x="1630" y="2658" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,2663 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="2675" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">trg_task_record_after_insert：項目快照、案件轉「已完成」</text>
+<rect x="1630" y="2692" width="10" height="26" fill="#dc2626" opacity="0.85" rx="2"/>
+<path d="M1630,2697 h-22 v14 h20" fill="none" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arrow-5)"/>
+<text x="1603" y="2709" font-size="12" text-anchor="end" font-weight="600" fill="#dc2626" paint-order="stroke" stroke="#ffffff" stroke-width="4">封存結案紀錄，案件與項目之後不可再修改</text>
+<line x1="1339" y1="2742" x2="1061" y2="2742" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="1200" y="2736" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">record_id、closed_at</text>
+<line x1="1049" y1="2776" x2="771" y2="2776" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="910" y="2770" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">201 Created</text>
+<line x1="759" y1="2810" x2="191" y2="2810" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="475" y="2804" font-size="12.5" text-anchor="middle" font-weight="normal" fill="#4b5563" paint-order="stroke" stroke="#ffffff" stroke-width="4">顯示案件已完成</text>
+<line x1="40" y1="2868" x2="80" y2="2868" stroke="#374151" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="88" y="2872" font-size="12" text-anchor="start" font-weight="normal" fill="#374151" >請求／呼叫</text>
+<line x1="190" y1="2868" x2="230" y2="2868" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="238" y="2872" font-size="12" text-anchor="start" font-weight="normal" fill="#374151" >回應</text>
+<rect x="300" y="2858" width="10" height="16" fill="#dc2626" rx="2"/>
+<text x="318" y="2872" font-size="12" text-anchor="start" font-weight="normal" fill="#374151" >內部處理／資料庫 trigger 自動執行</text>
+<text x="1780" y="2872" font-size="12" text-anchor="end" font-weight="normal" fill="#9ca3af" >產製日期 2026-12-08</text>
+</svg>
+</div>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-REX 系統架構圖</title>
+<style>
+body{margin:0;font-family:'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif;color:#1f2937;background:#f1f5f9}
+header{padding:20px 28px 8px}h1{margin:0;font-size:22px}header p{margin:6px 0 0;color:#4b5563;font-size:14px}
+.toolbar{padding:8px 28px;display:flex;gap:8px;align-items:center;font-size:14px}
+button{font:inherit;padding:4px 12px;border:1px solid #94a3b8;border-radius:6px;background:#fff;cursor:pointer}
+.stage{margin:0 28px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:auto}
+.stage>div{width:100%;transform-origin:0 0}
+table{margin:20px 28px 40px;border-collapse:collapse;background:#fff;font-size:14px;max-width:1100px}
+th,td{border:1px solid #e2e8f0;padding:8px 12px;text-align:left;vertical-align:top}th{background:#f8fafc;white-space:nowrap}
+</style></head><body>
+<header><h1>Z-REX 職業安全稽核系統 · 系統架構圖</h1><p>依 xthywork/REX_Audit-System main 分支程式碼繪製（2026-12-05）</p></header>
+<div class="toolbar"><button id="out">－</button><button id="fit">符合寬度</button><button id="in">＋</button><span id="pct">100%</span></div>
+<div class="stage"><div id="wrap"><svg xmlns="http://www.w3.org/2000/svg" width="100%" preserveAspectRatio="xMidYMid meet" viewBox="0 0 1280 1010" role="img" aria-label="Z-REX 職業安全稽核系統 系統架構圖">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748b"/></marker><marker id="ah-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748b"/></marker></defs>
+<rect width="1280" height="1010" fill="#ffffff"/>
+<text x="20" y="42" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="24" font-weight="bold" fill="#1f2937" text-anchor="start">Z-REX 職業安全稽核系統 · 系統架構圖（System Architecture Diagram）</text>
+<text x="20" y="66" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13" font-weight="normal" fill="#4b5563" text-anchor="start">依 main 分支程式碼繪製</text>
+<path d="M1060 36 L1100 36" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="1110" y="40" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">執行時請求／呼叫</text>
+<text x="1060" y="64" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">2026-12-05 · 資料庫結構 v5.0</text>
+<rect x="20" y="86" width="1240" height="100" rx="14" fill="#eef2ff" fill-opacity="0.45" stroke="#6366f1" stroke-opacity="0.35"/>
+<rect x="20" y="86" width="112" height="100" rx="14" fill="#6366f1"/>
+<rect x="118" y="86" width="14" height="100" fill="#6366f1"/>
+<text x="76" y="132.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">使用者</text>
+<text x="76" y="152.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11" font-weight="normal" fill="#ffffff" text-anchor="middle">Users</text>
+<rect x="150" y="98" width="262" height="76" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+<rect x="150" y="98" width="6" height="76" rx="3" fill="#6366f1"/>
+<text x="168" y="122" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">主管</text>
+<text x="168" y="141" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#6366f1" text-anchor="start">supervisor</text>
+<text x="168" y="160" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">進入主管端</text>
+<rect x="428" y="98" width="262" height="76" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+<rect x="428" y="98" width="6" height="76" rx="3" fill="#6366f1"/>
+<text x="446" y="122" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">稽核承辦人</text>
+<text x="446" y="141" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#6366f1" text-anchor="start">auditor</text>
+<text x="446" y="160" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">進入工作人員端</text>
+<rect x="706" y="98" width="262" height="76" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+<rect x="706" y="98" width="6" height="76" rx="3" fill="#6366f1"/>
+<text x="724" y="122" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">雙角色</text>
+<text x="724" y="141" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#6366f1" text-anchor="start">supervisor + auditor</text>
+<text x="724" y="160" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">進入主管端，可切換工作人員端</text>
+<rect x="984" y="98" width="262" height="76" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+<rect x="984" y="98" width="6" height="76" rx="3" fill="#6366f1"/>
+<text x="1002" y="122" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">系統管理者</text>
+<text x="1002" y="141" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#6366f1" text-anchor="start">admin</text>
+<text x="1002" y="160" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">進入系統管理</text>
+<rect x="20" y="216" width="1240" height="266" rx="14" fill="#ecfeff" fill-opacity="0.45" stroke="#0891b2" stroke-opacity="0.35"/>
+<rect x="20" y="216" width="112" height="266" rx="14" fill="#0891b2"/>
+<rect x="118" y="216" width="14" height="266" fill="#0891b2"/>
+<text x="76" y="345.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">前端</text>
+<text x="76" y="365.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11" font-weight="normal" fill="#ffffff" text-anchor="middle">Browser</text>
+<rect x="150" y="232" width="1096" height="50" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<rect x="150" y="232" width="6" height="50" rx="3" fill="#0891b2"/>
+<text x="168" y="256" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">共用登入頁  /login/</text>
+<text x="360" y="256" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">帳號密碼登入，依角色導向各自首頁</text>
+<path d="M281.0 174 L281.0 232" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M559.0 174 L559.0 232" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M837.0 174 L837.0 232" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1115.0 174 L1115.0 232" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="150" y="308" width="360" height="104" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<rect x="150" y="308" width="6" height="104" rx="3" fill="#0891b2"/>
+<text x="168" y="332" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">主管端  /manager/</text>
+<text x="168" y="351" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#0891b2" text-anchor="start">Vanilla JS</text>
+<text x="168" y="370" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">案件管理、指派與審核</text>
+<text x="168" y="389" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">稽核項目管理</text>
+<rect x="522" y="308" width="360" height="104" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<rect x="522" y="308" width="6" height="104" rx="3" fill="#0891b2"/>
+<text x="540" y="332" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">工作人員端  /auditor/*</text>
+<text x="540" y="351" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#0891b2" text-anchor="start">React</text>
+<text x="540" y="370" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">填寫與送審稽核項目</text>
+<text x="540" y="389" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">補正追蹤、AI 助手</text>
+<rect x="894" y="308" width="352" height="104" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+<rect x="894" y="308" width="6" height="104" rx="3" fill="#0891b2"/>
+<text x="912" y="332" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">系統管理  /admin/</text>
+<text x="912" y="351" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#0891b2" text-anchor="start">Vanilla JS</text>
+<text x="912" y="370" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">尚未開放（占位頁）</text>
+<path d="M330 282 L330 308" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M702 282 L702 308" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1070 282 L1070 308" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="150" y="426" width="536" height="40" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="166" y="451" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start">共用元件  staff/shared/</text>
+<text x="340" y="451" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">兩端共用的填寫欄位模組</text>
+<rect x="700" y="426" width="546" height="40" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="716" y="451" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="start">PWA</text>
+<text x="760" y="451" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">手機主畫面啟動、離線提示</text>
+<rect x="20" y="516" width="1240" height="150" rx="14" fill="#f0fdf4" fill-opacity="0.45" stroke="#16a34a" stroke-opacity="0.35"/>
+<rect x="20" y="516" width="112" height="150" rx="14" fill="#16a34a"/>
+<rect x="118" y="516" width="14" height="150" fill="#16a34a"/>
+<text x="76" y="587.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">HTTP 服務</text>
+<text x="76" y="607.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11" font-weight="normal" fill="#ffffff" text-anchor="middle">server.py</text>
+<rect x="150" y="528" width="1096" height="126" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+<text x="168" y="554" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="16" font-weight="bold" fill="#1f2937" text-anchor="start">server.py</text>
+<text x="260" y="554" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#16a34a" text-anchor="start">單一 HTTP 服務入口</text>
+<rect x="166" y="568" width="256" height="62" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="178" y="592" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13.5" font-weight="bold" fill="#1f2937" text-anchor="start">路由守衛</text>
+<text x="178" y="614" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12" font-weight="normal" fill="#4b5563" text-anchor="start">未登入導回登入頁，角色不符回 403</text>
+<rect x="436" y="568" width="256" height="62" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="448" y="592" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13.5" font-weight="bold" fill="#1f2937" text-anchor="start">靜態檔案</text>
+<text x="448" y="614" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12" font-weight="normal" fill="#4b5563" text-anchor="start">提供各端頁面與資源</text>
+<rect x="706" y="568" width="256" height="62" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="718" y="592" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13.5" font-weight="bold" fill="#1f2937" text-anchor="start">工作階段  /api/session</text>
+<text x="718" y="614" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12" font-weight="normal" fill="#4b5563" text-anchor="start">登入、登出與查詢</text>
+<rect x="976" y="568" width="256" height="62" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="988" y="592" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="13.5" font-weight="bold" fill="#1f2937" text-anchor="start">API 分派  /api/*</text>
+<text x="988" y="614" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12" font-weight="normal" fill="#4b5563" text-anchor="start">轉交 api.py 處理</text>
+<path d="M300 466 L300 528" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M700 466 L700 528" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M1070 466 L1070 528" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="312" y="486" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12" font-weight="normal" fill="#4b5563" text-anchor="start">HTTP · JSON</text>
+<rect x="20" y="700" width="1240" height="124" rx="14" fill="#fffbeb" fill-opacity="0.45" stroke="#d97706" stroke-opacity="0.35"/>
+<rect x="20" y="700" width="112" height="124" rx="14" fill="#d97706"/>
+<rect x="118" y="700" width="14" height="124" fill="#d97706"/>
+<text x="76" y="758.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">應用服務</text>
+<text x="76" y="778.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11" font-weight="normal" fill="#ffffff" text-anchor="middle">Python modules</text>
+<rect x="150" y="716" width="330" height="92" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+<rect x="150" y="716" width="6" height="92" rx="3" fill="#d97706"/>
+<text x="168" y="740" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">auth.py</text>
+<text x="168" y="759" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#d97706" text-anchor="start">帳號驗證</text>
+<text x="168" y="778" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">登入驗證與密碼雜湊</text>
+<text x="168" y="797" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">工作階段管理</text>
+<rect x="494" y="716" width="340" height="92" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+<rect x="494" y="716" width="6" height="92" rx="3" fill="#d97706"/>
+<text x="512" y="740" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">api.py</text>
+<text x="512" y="759" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#d97706" text-anchor="start">API 介面</text>
+<text x="512" y="778" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">JSON API 路由</text>
+<text x="512" y="797" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">請求驗證與錯誤回應</text>
+<rect x="848" y="716" width="398" height="92" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+<rect x="848" y="716" width="6" height="92" rx="3" fill="#d97706"/>
+<text x="866" y="740" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="start">audit_service.py</text>
+<text x="866" y="759" font-family="'JetBrains Mono','Consolas','DejaVu Sans Mono',monospace" font-size="12" font-weight="normal" fill="#d97706" text-anchor="start">稽核流程服務層</text>
+<text x="866" y="778" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">案件、指派、送審、審核、補正</text>
+<text x="866" y="797" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#4b5563" text-anchor="start">權限檢查與交易處理</text>
+<path d="M834 630 L834 686 L315 686 L315 716" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="322" y="681" width="94" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="327" y="694" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start">登入／工作階段</text>
+<path d="M1104 630 L1104 702 L664 702 L664 716" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<path d="M834 762 L848 762" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="20" y="858" width="1240" height="150" rx="14" fill="#fdf2f8" fill-opacity="0.45" stroke="#db2777" stroke-opacity="0.35"/>
+<rect x="20" y="858" width="112" height="150" rx="14" fill="#db2777"/>
+<rect x="118" y="858" width="14" height="150" fill="#db2777"/>
+<text x="76" y="929.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">資料層</text>
+<text x="76" y="949.0" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11" font-weight="normal" fill="#ffffff" text-anchor="middle">SQLite</text>
+<rect x="150" y="872" width="1096" height="122" rx="10" fill="#fdf2f8" stroke="#db2777" stroke-width="2"/>
+<rect x="150" y="872" width="6" height="122" rx="3" fill="#db2777"/>
+<text x="168" y="898" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="16" font-weight="bold" fill="#1f2937" text-anchor="start">SQLite  rex.db</text>
+<text x="290" y="898" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#db2777" text-anchor="start">稽核系統資料庫，32 張資料表分 11 個區段</text>
+<rect x="168" y="912" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="254.0" y="932" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">01 人員與組織</text>
+<rect x="346" y="912" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="432.0" y="932" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">02 法規</text>
+<rect x="524" y="912" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="610.0" y="932" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">03 稽核項目</text>
+<rect x="702" y="912" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="788.0" y="932" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">04 案件</text>
+<rect x="880" y="912" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="966.0" y="932" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">05 項目送審</text>
+<rect x="1058" y="912" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="1144.0" y="932" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">06 案件送審</text>
+<rect x="168" y="952" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="254.0" y="972" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">07 附件</text>
+<rect x="346" y="952" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="432.0" y="972" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">08 AI 建議</text>
+<rect x="524" y="952" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="610.0" y="972" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">09 事件</text>
+<rect x="702" y="952" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="788.0" y="972" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">10 補正</text>
+<rect x="880" y="952" width="172" height="30" rx="6" fill="#ffffff" stroke="#f9a8d4"/>
+<text x="966.0" y="972" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="12.5" font-weight="normal" fill="#1f2937" text-anchor="middle">11 封存</text>
+<path d="M315 808 L315 872" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="318" y="849" width="84.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="323" y="862" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start">帳號 · 角色</text>
+<path d="M1047 808 L1047 872" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="1050" y="849" width="82" height="18" rx="4" fill="#ffffff" fill-opacity="0.92"/>
+<text x="1055" y="862" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="start">讀寫稽核資料</text>
+</svg></div></div>
+<table><thead><tr><th>層級</th><th>說明</th></tr></thead><tbody><tr><th>使用者</th><td>主管、稽核承辦人、雙角色、系統管理者，登入後依角色進入各自的工作區</td></tr><tr><th>前端</th><td>共用登入頁、主管端、工作人員端、系統管理，以及共用元件與 PWA</td></tr><tr><th>HTTP 服務</th><td>server.py：單一 HTTP 服務入口，負責路由守衛、靜態檔案、工作階段與 API 分派</td></tr><tr><th>應用服務</th><td>auth.py（帳號驗證）、api.py（API 介面）、audit_service.py（稽核流程服務層）</td></tr><tr><th>資料層</th><td>SQLite rex.db：稽核系統資料庫，32 張資料表分 11 個區段</td></tr></tbody></table>
+<script>
+let z=1;const w=document.getElementById('wrap'),p=document.getElementById('pct');
+function set(v){z=Math.min(3,Math.max(.5,v));w.style.width=(z*100)+'%';p.textContent=Math.round(z*100)+'%';}
+document.getElementById('in').onclick=()=>set(z+.25);document.getElementById('out').onclick=()=>set(z-.25);document.getElementById('fit').onclick=()=>set(1);
+</script></body></html>
