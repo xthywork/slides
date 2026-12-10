@@ -151,6 +151,11 @@ def main():
                  'auto': True, 'source': relative.as_posix(),
                  'added': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
         if existing:
+            if len(relative.parts) == 1:
+                # Re-uploaded to inbox/ root: keep the category and labels chosen earlier.
+                for key in ('category', 'subtitle', 'tags'):
+                    if existing.get(key):
+                        entry[key] = existing[key]
             entries[entries.index(existing)] = entry
         else:
             entries.append(entry)
