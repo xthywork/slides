@@ -224,6 +224,36 @@
       "auto": true,
       "source": "部署圖.html",
       "added": "2026-12-08T15:15:51Z"
+    },
+    {
+      "id": "z-rex-copy-33bd3f",
+      "title": "Z-REX 稽核業務流程圖：原流程與調整 (Copy)",
+      "subtitle": "",
+      "description": "",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-10",
+      "status": "已完成",
+      "path": "presentations/z-rex-copy-33bd3f/",
+      "cover": "assets/z-rex-copy-33bd3f.svg",
+      "auto": true,
+      "source": "Z-REX 稽核業務流程圖：原流程與調整 (Copy).html",
+      "added": "2026-12-10T08:54:21Z"
+    },
+    {
+      "id": "z-rex-cc6e5a",
+      "title": "Z-REX智慧稽核系統",
+      "subtitle": "",
+      "description": "從抽查表到核准結案：系統怎麼運作、AI 加在哪裡、為什麼可以信任。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-10",
+      "status": "已完成",
+      "path": "presentations/z-rex-cc6e5a/",
+      "cover": "assets/z-rex-cc6e5a.svg",
+      "auto": true,
+      "source": "Z-REX智慧稽核系統.html",
+      "added": "2026-12-10T08:54:21Z"
     }
   ]
 }
