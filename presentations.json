@@ -204,6 +204,21 @@
       "auto": true,
       "source": "部署圖.html",
       "added": "2026-12-08T15:15:51Z"
+    },
+    {
+      "id": "z-rex-final-c02658",
+      "title": "Z-REX智慧稽核系統",
+      "subtitle": "",
+      "description": "從抽查表到核准結案：系統怎麼運作、AI 加在哪裡、為什麼可以信任。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-10",
+      "status": "已完成",
+      "path": "presentations/z-rex-final-c02658/",
+      "cover": "assets/z-rex-final-c02658.svg",
+      "auto": true,
+      "source": "Z-REX智慧稽核系統-final.html",
+      "added": "2026-12-10T15:56:26Z"
     }
   ]
 }
