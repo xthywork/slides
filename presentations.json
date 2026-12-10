@@ -146,26 +146,6 @@
       "added": "2026-12-05T15:01:46Z"
     },
     {
-      "id": "audit-process-guide",
-      "title": "稽核流程解說",
-      "subtitle": "一次稽核怎麼完成？",
-      "description": "7 頁動畫圖解：從建立案件、分配項目、逐項審核與補正循環，到整案核准結案，搞懂主管、承辦人與系統各自負責什麼。範例案件為教學示意資料。",
-      "category": "流程說明",
-      "tags": [
-        "圖像動畫",
-        "稽核流程",
-        "狀態流轉",
-        "新手入門"
-      ],
-      "slides": 7,
-      "updated": "2026-12-05",
-      "status": "已完成",
-      "path": "presentations/audit-process-guide/",
-      "cover": "assets/audit-process-guide.svg",
-      "notes": "presentations/audit-process-guide/notes.html",
-      "added": "2026-12-05T02:53:59Z"
-    },
-    {
       "id": "deck-d03260",
       "title": "REX 稽核系統：泳道循序圖",
       "subtitle": "",
@@ -224,36 +204,6 @@
       "auto": true,
       "source": "部署圖.html",
       "added": "2026-12-08T15:15:51Z"
-    },
-    {
-      "id": "z-rex-copy-33bd3f",
-      "title": "Z-REX 稽核業務流程圖：原流程與調整 (Copy)",
-      "subtitle": "",
-      "description": "",
-      "category": "未分類",
-      "tags": [],
-      "updated": "2026-12-10",
-      "status": "已完成",
-      "path": "presentations/z-rex-copy-33bd3f/",
-      "cover": "assets/z-rex-copy-33bd3f.svg",
-      "auto": true,
-      "source": "Z-REX 稽核業務流程圖：原流程與調整 (Copy).html",
-      "added": "2026-12-10T08:54:21Z"
-    },
-    {
-      "id": "z-rex-cc6e5a",
-      "title": "Z-REX智慧稽核系統",
-      "subtitle": "",
-      "description": "從抽查表到核准結案：系統怎麼運作、AI 加在哪裡、為什麼可以信任。",
-      "category": "未分類",
-      "tags": [],
-      "updated": "2026-12-10",
-      "status": "已完成",
-      "path": "presentations/z-rex-cc6e5a/",
-      "cover": "assets/z-rex-cc6e5a.svg",
-      "auto": true,
-      "source": "Z-REX智慧稽核系統.html",
-      "added": "2026-12-10T08:54:21Z"
     }
   ]
 }
