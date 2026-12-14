@@ -219,6 +219,21 @@
       "auto": true,
       "source": "Z-REX智慧稽核系統-final.html",
       "added": "2026-12-10T15:56:26Z"
+    },
+    {
+      "id": "deck-7ad338",
+      "title": "一把鎖的故事",
+      "subtitle": "",
+      "description": "用 3 和 11 兩個小質數，把加密從頭講一遍",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-14",
+      "status": "已完成",
+      "path": "presentations/deck-7ad338/",
+      "cover": "assets/deck-7ad338.svg",
+      "auto": true,
+      "source": "一把鎖的故事.html",
+      "added": "2026-12-14T08:00:44Z"
     }
   ]
 }
