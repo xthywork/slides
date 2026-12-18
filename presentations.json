@@ -234,6 +234,21 @@
       "auto": true,
       "source": "一把鎖的故事.html",
       "added": "2026-12-14T08:16:16Z"
+    },
+    {
+      "id": "z-rex-cc6e5a",
+      "title": "Z-REX智慧稽核系統",
+      "subtitle": "",
+      "description": "從抽查表到核准結案：系統怎麼運作、AI 加在哪裡、為什麼可以信任。",
+      "category": "未分類",
+      "tags": [],
+      "updated": "2026-12-18",
+      "status": "已完成",
+      "path": "presentations/z-rex-cc6e5a/",
+      "cover": "assets/z-rex-cc6e5a.svg",
+      "auto": true,
+      "source": "Z-REX智慧稽核系統.html",
+      "added": "2026-12-18T08:23:36Z"
     }
   ]
 }
